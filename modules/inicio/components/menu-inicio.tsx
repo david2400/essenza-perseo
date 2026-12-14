@@ -3,6 +3,7 @@
 import * as React from "react";
 import type { IconType } from "react-icons";
 import { BiChevronRight, BiSearch, BiX } from "react-icons/bi";
+import { HiOutlineCalculator, HiOutlineDocumentCheck, HiOutlinePencilSquare, HiOutlineSun, HiOutlineUserPlus } from "react-icons/hi2";
 import { Link } from "@/shared/i18n/routing";
 import { NAV_ITEMS } from "@/shared/navegacion";
 
@@ -13,7 +14,13 @@ const normalizar = (t: string) =>
 const MODULOS = NAV_ITEMS.filter((m) => m.options?.length);
 
 /** Tareas más frecuentes: van arriba como accesos directos (mismas rutas del menú). */
-const ACCESOS: { href: string; titulo: string; texto: string; icon: IconType }[] = [];
+const ACCESOS: { href: string; titulo: string; texto: string; icon: IconType }[] = [
+  { href: "/empleados/nuevo", titulo: "Nuevo empleado", texto: "Crear la hoja de vida y el contrato.", icon: HiOutlineUserPlus },
+  { href: "/nomina/novedades", titulo: "Ingresar novedad", texto: "Horas extras, incapacidades, embargos…", icon: HiOutlinePencilSquare },
+  { href: "/nomina/prenomina", titulo: "Prenómina", texto: "Precálculo del periodo por empleado.", icon: HiOutlineCalculator },
+  { href: "/nomina/liquidacion", titulo: "Liquidación", texto: "Liquidación definitiva de retirados.", icon: HiOutlineDocumentCheck },
+  { href: "/prestaciones/vacaciones", titulo: "Vacaciones", texto: "Programación y estado de vacaciones.", icon: HiOutlineSun },
+];
 
 /** `dashboard`: resumen con datos (componente de servidor en Suspense) que va bajo el saludo. */
 export function MenuInicio({ nombre, dashboard }: { nombre: string | null; dashboard?: React.ReactNode }) {
@@ -45,7 +52,7 @@ export function MenuInicio({ nombre, dashboard }: { nombre: string | null; dashb
       {ACCESOS.length > 0 && (
       <>
       <h2 className='-mb-4 text-base font-semibold text-foreground'>Accesos rápidos</h2>
-      <ul className='grid gap-3 sm:grid-cols-3'>
+      <ul className='grid gap-3 sm:grid-cols-2 lg:grid-cols-5'>
         {ACCESOS.map(({ href, titulo, texto, icon: Icono }) => (
           <li key={href}>
             <Link

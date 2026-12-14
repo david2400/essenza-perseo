@@ -1,0 +1,280 @@
+"use client";
+
+import * as React from "react";
+import { BiChevronDown, BiChevronLeft, BiChevronRight, BiChevronUp, BiSearch } from "react-icons/bi";
+import { HiOutlineArrowDownTray } from "react-icons/hi2";
+import { cn } from "@repo/ui/utils";
+import { normalizar } from "./formato";
+
+/** Definición de columna. `valor` se usa para ordenar, buscar y exportar; `celda` para pintar. */
+export interface Columna<T> {
+  id: string;
+  titulo: React.ReactNode;
+  valor?: (fila: T) => string | number | null | undefined;
+  celda?: (fila: T) => React.ReactNode;
+  alinear?: "izq" | "der" | "centro";
+  ancho?: string;
+  ordenable?: boolean;
+  /** Fija la columna a la izquierda al desplazar horizontalmente. */
+  fija?: boolean;
+  className?: string;
+}
+
+export interface TablaProps<T> {
+  columnas: Columna<T>[];
+  filas: T[];
+  clave: (fila: T) => string | number;
+  /** Muestra el buscador (filtra por el `valor` de todas las columnas). */
+  buscar?: boolean | string;
+  porPagina?: number;
+  vacio?: React.ReactNode;
+  alSeleccionar?: (fila: T) => void;
+  seleccionada?: string | number | null;
+  /** Fila de totales al pie. */
+  pie?: React.ReactNode;
+  /** Controles extra en la barra superior (filtros rápidos, exportar…). */
+  barra?: React.ReactNode;
+  /** Nombre del archivo CSV; si se omite no se muestra "Exportar". */
+  exportar?: string;
+  densa?: boolean;
+  /** Agrupa filas consecutivas con el mismo valor y pinta un encabezado de grupo. */
+  agrupar?: (fila: T) => string;
+  className?: string;
+  tono?: (fila: T) => string | undefined;
+}
+
+function aCsv<T>(columnas: Columna<T>[], filas: T[]) {
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const cab = columnas.map((c) => esc(typeof c.titulo === "string" ? c.titulo : c.id)).join(";");
+  const cuerpo = filas.map((f) => columnas.map((c) => esc(c.valor?.(f) ?? "")).join(";"));
+  return [cab, ...cuerpo].join("\n");
+}
+
+export function Tabla<T>({
+  columnas,
+  filas,
+  clave,
+  buscar,
+  porPagina = 10,
+  vacio = "No hay registros para mostrar.",
+  alSeleccionar,
+  seleccionada,
+  pie,
+  barra,
+  exportar,
+  densa,
+  agrupar,
+  className,
+  tono,
+}: TablaProps<T>) {
+  const [q, setQ] = React.useState("");
+  const [orden, setOrden] = React.useState<{ id: string; asc: boolean } | null>(null);
+  const [pagina, setPagina] = React.useState(0);
+
+  const filtradas = React.useMemo(() => {
+    const t = normalizar(q.trim());
+    let r = filas;
+    if (t) r = r.filter((f) => columnas.some((c) => c.valor && normalizar(String(c.valor(f) ?? "")).includes(t)));
+    if (orden) {
+      const col = columnas.find((c) => c.id === orden.id);
+      if (col?.valor) {
+        r = [...r].sort((a, b) => {
+          const va = col.valor!(a) ?? "";
+          const vb = col.valor!(b) ?? "";
+          const cmp = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "es");
+          return orden.asc ? cmp : -cmp;
+        });
+      }
+    }
+    return r;
+  }, [filas, q, orden, columnas]);
+
+  React.useEffect(() => setPagina(0), [q, filas]);
+
+  const total = filtradas.length;
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  const visibles = filtradas.slice(pagina * porPagina, pagina * porPagina + porPagina);
+
+  const descargar = () => {
+    const blob = new Blob(["﻿" + aCsv(columnas, filtradas)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${exportar}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const alinear = (c: Columna<T>) => (c.alinear === "der" ? "text-right" : c.alinear === "centro" ? "text-center" : "text-left");
+  const celdaPad = densa ? "px-3 py-2" : "px-4 py-3";
+
+  let grupoAnterior: string | null = null;
+
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-3", className)}>
+      {buscar || barra || exportar ? (
+        <div className='flex flex-wrap items-center gap-2'>
+          {buscar ? (
+            <div className='relative w-full sm:w-72'>
+              <BiSearch className='pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' aria-hidden='true' />
+              <input
+                type='search'
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={typeof buscar === "string" ? buscar : "Buscar…"}
+                aria-label={typeof buscar === "string" ? buscar : "Buscar en la tabla"}
+                className='h-9 w-full rounded-md border border-input bg-card pl-8 pr-3 text-sm shadow-[var(--shadow-xs)] outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:shadow-[0_0_0_3px_hsl(var(--ring)/0.16)]'
+              />
+            </div>
+          ) : null}
+          <div className='flex flex-1 flex-wrap items-center gap-2'>{barra}</div>
+          {exportar ? (
+            <button
+              type='button'
+              onClick={descargar}
+              className='focus-ring inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground shadow-[var(--shadow-xs)] hover:bg-muted'>
+              <HiOutlineArrowDownTray className='h-4 w-4' aria-hidden='true' />
+              Exportar
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className='scrollbar-thin overflow-x-auto rounded-lg border border-border'>
+        <table className='w-full border-collapse text-sm'>
+          <thead className='bg-muted/60'>
+            <tr>
+              {columnas.map((c) => {
+                const activo = orden?.id === c.id;
+                const puede = c.ordenable !== false && !!c.valor;
+                return (
+                  <th
+                    key={c.id}
+                    scope='col'
+                    style={c.ancho ? { width: c.ancho } : undefined}
+                    aria-sort={activo ? (orden!.asc ? "ascending" : "descending") : undefined}
+                    className={cn(
+                      "whitespace-nowrap border-b border-border text-xs font-medium text-muted-foreground",
+                      densa ? "px-3 py-2" : "px-4 py-2.5",
+                      alinear(c),
+                      c.fija && "sticky left-0 z-10 bg-muted",
+                    )}>
+                    {puede ? (
+                      <button
+                        type='button'
+                        onClick={() => setOrden((o) => (o?.id === c.id ? { id: c.id, asc: !o.asc } : { id: c.id, asc: true }))}
+                        className={cn("focus-ring inline-flex items-center gap-1 rounded hover:text-foreground", c.alinear === "der" && "flex-row-reverse")}>
+                        {c.titulo}
+                        {activo ? (
+                          orden!.asc ? <BiChevronUp className='h-3.5 w-3.5' aria-hidden='true' /> : <BiChevronDown className='h-3.5 w-3.5' aria-hidden='true' />
+                        ) : null}
+                      </button>
+                    ) : (
+                      c.titulo
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody className='bg-card'>
+            {visibles.length === 0 ? (
+              <tr>
+                <td colSpan={columnas.length} className='px-4 py-12 text-center text-sm text-muted-foreground'>
+                  {q ? `No hay resultados para “${q}”.` : vacio}
+                </td>
+              </tr>
+            ) : (
+              visibles.flatMap((f) => {
+                const k = clave(f);
+                const filasGrupo: React.ReactNode[] = [];
+                if (agrupar) {
+                  const g = agrupar(f);
+                  if (g !== grupoAnterior) {
+                    grupoAnterior = g;
+                    filasGrupo.push(
+                      <tr key={`g-${g}-${k}`} className='bg-muted/40'>
+                        <th colSpan={columnas.length} scope='colgroup' className='border-b border-border px-4 py-2 text-left text-xs font-semibold text-foreground'>
+                          {g}
+                        </th>
+                      </tr>,
+                    );
+                  }
+                }
+                const sel = seleccionada != null && seleccionada === k;
+                filasGrupo.push(
+                  <tr
+                    key={k}
+                    onClick={alSeleccionar ? () => alSeleccionar(f) : undefined}
+                    className={cn(
+                      "border-b border-border last:border-0 transition-colors",
+                      alSeleccionar && "cursor-pointer hover:bg-muted/50",
+                      sel && "bg-accent/70 hover:bg-accent",
+                      tono?.(f),
+                    )}>
+                    {columnas.map((c) => (
+                      <td
+                        key={c.id}
+                        className={cn(
+                          "whitespace-nowrap text-foreground",
+                          celdaPad,
+                          alinear(c),
+                          c.alinear === "der" && "tabular-nums",
+                          c.fija && "sticky left-0 z-[1] bg-card",
+                          c.className,
+                        )}>
+                        {c.celda ? c.celda(f) : (c.valor?.(f) ?? "—")}
+                      </td>
+                    ))}
+                  </tr>,
+                );
+                return filasGrupo;
+              })
+            )}
+          </tbody>
+          {pie ? <tfoot className='border-t border-border bg-muted/50 font-semibold'>{pie}</tfoot> : null}
+        </table>
+      </div>
+
+      {total > porPagina ? (
+        <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
+          <span>
+            {pagina * porPagina + 1}–{Math.min(total, (pagina + 1) * porPagina)} de {total.toLocaleString("es-CO")} registros
+          </span>
+          <div className='flex items-center gap-1'>
+            <button
+              type='button'
+              disabled={pagina === 0}
+              onClick={() => setPagina((p) => p - 1)}
+              aria-label='Página anterior'
+              className='focus-ring grid h-8 w-8 place-items-center rounded-md border border-border bg-card hover:bg-muted disabled:opacity-40'>
+              <BiChevronLeft className='h-4 w-4' aria-hidden='true' />
+            </button>
+            <span className='px-2 tabular-nums'>
+              {pagina + 1} / {paginas}
+            </span>
+            <button
+              type='button'
+              disabled={pagina >= paginas - 1}
+              onClick={() => setPagina((p) => p + 1)}
+              aria-label='Página siguiente'
+              className='focus-ring grid h-8 w-8 place-items-center rounded-md border border-border bg-card hover:bg-muted disabled:opacity-40'>
+              <BiChevronRight className='h-4 w-4' aria-hidden='true' />
+            </button>
+          </div>
+        </div>
+      ) : total > 0 ? (
+        <p className='text-xs text-muted-foreground'>{total.toLocaleString("es-CO")} registros</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Celda de pie de tabla (para `pie`). */
+export function CeldaPie({ children, alinear, colSpan }: { children?: React.ReactNode; alinear?: "der"; colSpan?: number }) {
+  return (
+    <td colSpan={colSpan} className={cn("whitespace-nowrap px-4 py-2.5 text-sm text-foreground", alinear === "der" && "text-right tabular-nums")}>
+      {children}
+    </td>
+  );
+}

@@ -5,6 +5,7 @@ import { Nav } from "@components/navbar/scenes";
 import { Sidebar } from "@/modules/navegacion";
 import { Toaster } from "@repo/ui/toasts/scenes/toaster";
 import { Footer } from "../footer";
+import { Notificador } from "../perseo/interactivos";
 
 /**
  * Estructura común del área con sesión: barra lateral fija (escritorio),
@@ -20,6 +21,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
       <div className='flex min-h-screen flex-col lg:pl-[var(--sidebar-width)]'>
         <Nav />
         <Toaster />
+        <Notificador />
         <main id='main-content' className='main-content flex-1'>
           {children}
         </main>

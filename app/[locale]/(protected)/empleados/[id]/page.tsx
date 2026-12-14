@@ -1,0 +1,27 @@
+/** @format */
+
+import type { Metadata } from "next";
+import { notFound, unstable_rethrow } from "next/navigation";
+import { getHojaVida, type IHojaVida } from "@/server/domains/gestion-humana/empleados";
+import { getContratosEmpleado, type IContrato } from "@/server/domains/gestion-humana/contratos";
+import { getCatalogos, type ICatalogos } from "@/server/domains/catalogos";
+import { HojaVida } from "@/modules/gestion-humana/empleados";
+import { ErrorCarga } from "@/modules/shared";
+
+export const metadata: Metadata = { title: "Hoja de vida" };
+
+export default async function HojaVidaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
+  const empleadoId = Number(id);
+  if (!Number.isInteger(empleadoId) || empleadoId <= 0) notFound();
+  let hojaVida: IHojaVida;
+  let contratos: IContrato[];
+  let catalogos: ICatalogos;
+  try {
+    [hojaVida, contratos, catalogos] = await Promise.all([getHojaVida(empleadoId), getContratosEmpleado(empleadoId), getCatalogos()]);
+  } catch (e) {
+    unstable_rethrow(e);
+    return <ErrorCarga recurso="la hoja de vida" detalle={(e as Error).message} />;
+  }
+  return <HojaVida hojaVida={hojaVida} contratos={contratos} catalogos={catalogos} tab={tab} />;
+}

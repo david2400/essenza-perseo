@@ -3,7 +3,10 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
+import { Suspense } from "react";
 import { MenuInicio } from "@/modules/inicio/components/menu-inicio";
+import { ResumenInicio } from "@/modules/inicio/components/resumen-inicio";
+import { getResumenInicio } from "@/server/domains/inicio/resumen";
 
 export async function generateMetadata({
   params,
@@ -18,12 +21,27 @@ export async function generateMetadata({
   };
 }
 
-/**
- * Pagina de inicio: saludo, accesos rapidos y todos los menus con buscador. Cuando exista un
- * resumen con datos de perseo_java se pasa en `dashboard` envuelto en Suspense (ver astra-notify).
- */
+/** Resumen con datos; si falla, la página de inicio sigue mostrando los menús. */
+async function Resumen() {
+  try {
+    return <ResumenInicio resumen={await getResumenInicio()} />;
+  } catch {
+    return null;
+  }
+}
+
+/** Página de inicio: saludo, resumen, accesos rápidos y todos los menús con buscador. */
 export default async function HomePage() {
   const session = await auth();
   const nombre = session?.user?.name ?? session?.user?.username ?? null;
-  return <MenuInicio nombre={nombre} />;
+  return (
+    <MenuInicio
+      nombre={nombre}
+      dashboard={
+        <Suspense fallback={<div className='h-40 animate-pulse rounded-xl bg-muted' />}>
+          <Resumen />
+        </Suspense>
+      }
+    />
+  );
 }

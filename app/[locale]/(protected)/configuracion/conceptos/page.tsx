@@ -1,0 +1,20 @@
+/** @format */
+
+import type { Metadata } from "next";
+import { unstable_rethrow } from "next/navigation";
+import { ErrorCarga } from "@/modules/shared";
+import { getRegistrosVarios, type Registro } from "@/server/domains/tablas/registros";
+import { ConceptosManager } from "@/modules/configuracion/conceptos";
+
+export const metadata: Metadata = { title: "Conceptos de nómina" };
+
+export default async function ConceptosPage() {
+  let datos: Record<"conceptos", Registro[]>;
+  try {
+    datos = await getRegistrosVarios(["conceptos"] as const);
+  } catch (e) {
+    unstable_rethrow(e);
+    return <ErrorCarga recurso="los conceptos" detalle={(e as Error).message} />;
+  }
+  return <ConceptosManager datos={datos} />;
+}

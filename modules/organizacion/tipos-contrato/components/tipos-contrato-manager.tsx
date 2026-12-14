@@ -1,0 +1,50 @@
+"use client";
+
+import { Aviso, Pagina, Tarjeta, col, type CampoCatalogo, type Registro } from "@/components/perseo";
+import { CatalogoRemoto } from "@/modules/shared";
+
+const APORTES = [
+  ["sena", "SENA"],
+  ["icbf", "ICBF"],
+  ["caja", "Caja"],
+  ["salud", "Salud"],
+  ["afp", "AFP"],
+  ["arl", "ARL"],
+  ["prima", "Prima"],
+  ["cesantias", "Cesantías"],
+  ["vacaciones", "Vacaciones"],
+] as const;
+
+/** Tipos de contrato y los aportes/prestaciones que liquida cada uno. */
+export function TiposContratoManager({ datos }: { datos: Record<"tipos-contrato" | "frecuencias", Registro[]> }) {
+  const frecuencias = datos.frecuencias.filter((f) => f.estado === "A").map((f) => String(f.nombre));
+  const campos: CampoCatalogo[] = [
+    { id: "nombre", etiqueta: "Descripción", requerido: true, completo: true },
+    { id: "liquidacion", etiqueta: "Tipo de liquidación", tipo: "select", opciones: ["Salario", "Apoyo de sostenimiento", "Honorarios"], requerido: true },
+    { id: "base", etiqueta: "Tipo base salario", tipo: "select", opciones: ["Mensual", "Diario", "Por horas"] },
+    { id: "frecuencia", etiqueta: "Frecuencia de pago", tipo: "select", opciones: frecuencias, requerido: true, ayuda: "Al crear el empleado la frecuencia se toma del tipo de contrato." },
+    ...APORTES.map(([id, etiqueta]): CampoCatalogo => ({ id, etiqueta: `Aplica ${etiqueta}`, tipo: "switch" })),
+  ];
+  return (
+    <Pagina eyebrow='Organización' titulo='Tipos de contrato' descripcion='Cada tipo de contrato define cómo se liquida y qué aportes y prestaciones causa.' demo>
+      <Aviso tono='info'>Los tipos 4 (Aprendiz SENA etapa lectiva) y 21 (Pasante) exigen fecha de inicio de etapa productiva en el contrato del empleado.</Aviso>
+      <Tarjeta>
+        <CatalogoRemoto
+          tipo='tipos-contrato'
+          singular='el tipo de contrato'
+          filas={datos["tipos-contrato"]}
+          columnasForm={2}
+          columnas={[
+            col.id(),
+            col.texto("nombre", "Descripción", { fija: true }),
+            col.texto("liquidacion", "Tipo liquidación"),
+            col.texto("base", "Base salario"),
+            col.texto("frecuencia", "Frecuencia"),
+            ...APORTES.map(([id, t]) => col.si(id, t)),
+          ]}
+          campos={campos}
+        />
+      </Tarjeta>
+    </Pagina>
+  );
+}
