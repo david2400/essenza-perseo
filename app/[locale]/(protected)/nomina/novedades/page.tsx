@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getConceptosNovedad, getNovedades, type IConceptoNomina, type INovedad } from "@/server/domains/nomina/novedades";
@@ -20,5 +21,5 @@ export default async function NovedadesPage({ searchParams }: { searchParams: Pr
     unstable_rethrow(e);
     return <ErrorCarga recurso="las novedades" detalle={(e as Error).message} />;
   }
-  return <NovedadesManager initialData={novedades} conceptos={conceptos} empleados={empleados.filter((e) => e.estado === "Activo")} tab={tab} />;
+  return <NovedadesManager demo={modoDemo()} initialData={novedades} conceptos={conceptos} empleados={empleados.filter((e) => e.estado === "Activo")} tab={tab} />;
 }

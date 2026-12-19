@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getAspiranteById, type IAspirante } from "@/server/domains/gestion-humana/aspirantes";
@@ -18,5 +19,5 @@ export default async function AspirantePage({ params }: { params: Promise<{ id: 
     unstable_rethrow(e);
     return <ErrorCarga recurso="el aspirante" detalle={(e as Error).message} />;
   }
-  return <FormAspirante aspirante={aspirante} catalogos={catalogos} />;
+  return <FormAspirante demo={modoDemo()} aspirante={aspirante} catalogos={catalogos} />;
 }

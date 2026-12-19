@@ -3,12 +3,13 @@ import "server-only";
 import { EMPLEADOS } from "@/server/demo/base";
 import { ANTECEDENTES, ESTUDIOS, HABITOS, PERSONAS_A_CARGO, PROFESIONES, TALLAS } from "@/server/demo/gestion-humana";
 import { ServerApiError } from "@/server/lib/types";
+import { modoDemo } from "@/server/lib/fuente-datos";
+import { empleadoPerseo } from "./perseo";
 import type { IEmpleado, IEmpleadoForm, IFiltroEmpleados, IHojaVida } from "./types";
 
 /**
- * Empleados. Datos de ejemplo en memoria mientras se conecta /api/payroll/employees de
- * perseo_java (EmployeeLink + datos personales de access_control). Sólo este archivo cambia al
- * integrar: pantallas, queries y actions se mantienen.
+ * Empleados. Con PERSEO_DEMO=true usa datos de ejemplo en memoria; si no, delega en perseo.ts
+ * (perseo_java + access_control). Pantallas, queries y actions no cambian.
  */
 let empleados: IEmpleado[] = [...EMPLEADOS];
 
@@ -16,7 +17,8 @@ const noEncontrado = (id: number | string) => new ServerApiError({ message: `No 
 
 export const empleadoRepository = {
   async list(f: IFiltroEmpleados = {}): Promise<IEmpleado[]> {
-    return empleados.filter(
+    const fuente = modoDemo() ? empleados : await empleadoPerseo.list();
+    return fuente.filter(
       (e) =>
         (!f.estado || e.estado === f.estado) &&
         (!f.unidad || e.unidad === f.unidad) &&
@@ -27,6 +29,7 @@ export const empleadoRepository = {
   },
 
   async getById(id: number): Promise<IEmpleado> {
+    if (!modoDemo()) return empleadoPerseo.getById(id);
     const e = empleados.find((x) => x.id === id);
     if (!e) throw noEncontrado(id);
     return e;
@@ -34,6 +37,7 @@ export const empleadoRepository = {
 
   /** Hoja de vida completa: empleado + satélites (personas a cargo, estudios, hábitos, tallas). */
   async getHojaVida(id: number): Promise<IHojaVida> {
+    if (!modoDemo()) return empleadoPerseo.getHojaVida(id);
     const empleado = await empleadoRepository.getById(id);
     return {
       empleado,
@@ -48,10 +52,12 @@ export const empleadoRepository = {
 
   /** validarCampoLlave del PHP: la cédula no puede existir ya como empleado. */
   async existeCedula(cedula: string): Promise<boolean> {
+    if (!modoDemo()) return empleadoPerseo.existeCedula(cedula);
     return empleados.some((e) => e.cedula === cedula);
   },
 
   async save(datos: IEmpleadoForm, id?: number): Promise<IEmpleado> {
+    if (!modoDemo()) return empleadoPerseo.save(datos, id);
     const s = (k: string) => (typeof datos[k] === "string" ? (datos[k] as string) : "");
     if (id) {
       const actual = await empleadoRepository.getById(id);

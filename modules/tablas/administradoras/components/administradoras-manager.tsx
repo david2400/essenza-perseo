@@ -13,9 +13,9 @@ const TABS: { tipo: Tipo; texto: string; singular: string }[] = [
 ];
 
 /** Administradoras de seguridad social y tarifas ARL. */
-export function AdministradorasManager({ datos }: { datos: Record<Tipo | "tarifas-arl", Registro[]> }) {
+export function AdministradorasManager({ datos, demo = true }: { datos: Record<Tipo | "tarifas-arl", Registro[]>; demo?: boolean }) {
   return (
-    <Pagina eyebrow='Tablas' titulo='Administradoras de seguridad social' descripcion='Código de administradora y NIT que se reportan en la planilla PILA.' demo>
+    <Pagina eyebrow='Tablas' titulo='Administradoras de seguridad social' descripcion='Código de administradora y NIT que se reportan en la planilla PILA.' demo={demo}>
       <Pestanas variante='segmentos' items={[...TABS.map((t) => ({ valor: t.tipo, texto: t.texto })), { valor: "tarifas", texto: "Tarifas ARL" }]}>
         {TABS.map((t) => (
           <PestanaContenido key={t.tipo} valor={t.tipo}>
@@ -42,7 +42,6 @@ export function AdministradorasManager({ datos }: { datos: Record<Tipo | "tarifa
               filas={datos["tarifas-arl"]}
               columnas={[col.id(), col.texto("nombre", "Nombre"), col.texto("clase", "Clase"), col.numero("porcentaje", "%")]}
               campos={[
-                { id: "nombre", etiqueta: "Nombre", requerido: true },
                 { id: "clase", etiqueta: "Clase de riesgo", tipo: "select", opciones: ["I", "II", "III", "IV", "V"], requerido: true },
                 { id: "porcentaje", etiqueta: "Porcentaje", tipo: "numero", requerido: true },
               ]}

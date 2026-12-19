@@ -5,29 +5,32 @@ import { Pagina, Pill, Selector, Tarjeta, col, type CampoCatalogo, type Registro
 import { CatalogoRemoto } from "@/modules/shared";
 
 const AFECTA: [string, string][] = [
-  ["constituyeSalario", "Constituye salario"],
-  ["afectaCesantias", "Afecta cesantías"],
-  ["afectaPrima", "Afecta prima"],
-  ["afectaVacaciones", "Afecta vacaciones"],
-  ["afectaSeguridadSocial", "Afecta seguridad social"],
+  ["gravable", "Gravable (retención)"],
+  ["baseSeguridadSocial", "Base de seguridad social"],
+  ["baseParafiscal", "Base parafiscal"],
 ];
+const TIPOS = ["Devengo", "Deducción", "Aporte empresa", "Provisión"];
+const CATEGORIAS = ["Salario", "Hora extra", "Recargo", "Bonificación", "Comisión", "Auxilio", "Incapacidad", "Licencia", "Vacaciones", "Ausencia", "Salud", "Pensión", "ARL", "Parafiscal", "Retención", "Embargo", "Préstamo", "Anticipo", "Prestación social", "Otro"];
+const CALCULOS = ["Fijo", "Porcentaje de una base", "Fórmula por horas", "Manual desde novedad", "Automático desde saldo"];
+const BASES = ["IBC seguridad social", "Base parafiscal", "Total devengado", "Total devengado gravable", "Concepto específico"];
 
 /** Conceptos de nómina (devengos y deducciones) y su comportamiento en la liquidación. */
-export function ConceptosManager({ datos }: { datos: Record<"conceptos", Registro[]> }) {
+export function ConceptosManager({ datos, demo = true }: { datos: Record<"conceptos", Registro[]>; demo?: boolean }) {
   const [tipo, setTipo] = React.useState("");
   const campos: CampoCatalogo[] = [
-    { id: "id", etiqueta: "Código", requerido: true },
-    { id: "abreviado", etiqueta: "Abreviado", requerido: true },
+    { id: "id", etiqueta: "Código", requerido: true, ayuda: "No se puede cambiar después de crear el concepto." },
+    { id: "tipo", etiqueta: "Tipo", tipo: "select", opciones: TIPOS, requerido: true, ayuda: "No se puede cambiar después de crear el concepto." },
     { id: "nombre", etiqueta: "Nombre", requerido: true, completo: true },
-    { id: "tipo", etiqueta: "Tipo", tipo: "select", opciones: ["Devengo", "Deducción"], requerido: true },
-    { id: "prioridad", etiqueta: "Prioridad", tipo: "numero" },
-    { id: "nit", etiqueta: "NIT tercero" },
-    { id: "cuenta", etiqueta: "Cuenta contable" },
-    { id: "grupo", etiqueta: "Grupo", tipo: "select", opciones: ["Devengados", "Deducciones", "Aportes", "Provisiones"] },
+    { id: "descripcion", etiqueta: "Descripción", tipo: "area", completo: true },
+    { id: "categoria", etiqueta: "Categoría", tipo: "select", opciones: CATEGORIAS, requerido: true },
+    { id: "prioridad", etiqueta: "Prioridad", tipo: "numero", requerido: true },
+    { id: "calculo", etiqueta: "Tipo de cálculo", tipo: "select", opciones: CALCULOS, requerido: true },
+    { id: "base", etiqueta: "Base de cálculo", tipo: "select", opciones: BASES },
+    { id: "conceptoBase", etiqueta: "Concepto base (si la base es un concepto específico)" },
     ...AFECTA.map(([id, etiqueta]): CampoCatalogo => ({ id, etiqueta, tipo: "switch" })),
   ];
   return (
-    <Pagina eyebrow='Configuración' titulo='Conceptos de nómina' descripcion='Cada concepto define si es devengo o deducción, su prioridad y cómo afecta prestaciones y aportes.' demo>
+    <Pagina eyebrow='Configuración' titulo='Conceptos de nómina' descripcion='Cada concepto define si es devengo o deducción, su prioridad y cómo afecta prestaciones y aportes.' demo={demo}>
       <Tarjeta>
         <CatalogoRemoto
           tipo='conceptos'
@@ -36,17 +39,17 @@ export function ConceptosManager({ datos }: { datos: Record<"conceptos", Registr
           columnasForm={2}
           porPagina={15}
           exportar='conceptos-nomina'
-          barra={<Selector aria-label='Tipo' className='w-36' value={tipo} onChange={(e) => setTipo(e.target.value)} opciones={["Devengo", "Deducción"]} vacio='Todos' />}
+          barra={<Selector aria-label='Tipo' className='w-36' value={tipo} onChange={(e) => setTipo(e.target.value)} opciones={TIPOS} vacio='Todos' />}
           columnas={[
-            col.codigo("id", "Id"),
-            col.texto("abreviado", "Abreviado"),
-            { id: "tipo", titulo: "Tipo", valor: (r) => String(r.tipo), celda: (r) => <Pill tono={r.tipo === "Devengo" ? "exito" : "peligro"}>{String(r.tipo)}</Pill> },
+            col.codigo("id", "Código"),
+            { id: "tipo", titulo: "Tipo", valor: (r) => String(r.tipo), celda: (r) => <Pill tono={r.tipo === "Devengo" ? "exito" : r.tipo === "Deducción" ? "peligro" : "info"}>{String(r.tipo)}</Pill> },
             col.texto("nombre", "Nombre"),
-            col.si("constituyeSalario", "Salario"),
+            col.texto("categoria", "Categoría"),
+            col.texto("calculo", "Cálculo"),
             col.numero("prioridad", "Prioridad"),
-            col.texto("nit", "NIT tercero"),
-            col.codigo("cuenta", "Cuenta"),
-            col.texto("grupo", "Grupo"),
+            col.si("gravable", "Gravable"),
+            col.si("baseSeguridadSocial", "Base SS"),
+            col.si("baseParafiscal", "Base parafiscal"),
           ]}
           campos={campos}
         />

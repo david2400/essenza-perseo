@@ -37,6 +37,12 @@ export interface IEmpleado {
   cuenta: string;
   tipoEmpleado: "Planta" | "Externo" | "Aprendiz";
   estadoCivil: string;
+  centroTrabajo?: string;
+  /**
+   * Valores del formulario de la hoja de vida que no se muestran en listas (dirección, vivienda,
+   * subtipo PILA, tipo de cuenta…). Solo se llena al consultar un empleado de perseo_java.
+   */
+  formulario?: Record<string, string>;
 }
 
 export type EstadoEmpleado = IEmpleado["estado"];

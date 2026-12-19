@@ -34,7 +34,7 @@ import type { EstadoAspirante, IAspirante } from "../models/aspirante.interface"
 
 const TONO: Record<EstadoAspirante, Tono> = { Nuevo: "info", "En proceso": "advertencia", Aprobado: "primario", Contratado: "exito", Rechazado: "peligro" };
 
-export function AspirantesManager({ initialData, catalogos }: { initialData: IAspirante[]; catalogos: ICatalogos }) {
+export function AspirantesManager({ demo = true, initialData, catalogos }: { demo?: boolean; initialData: IAspirante[]; catalogos: ICatalogos }) {
   const router = useRouter();
   const [filas, setFilas] = React.useState(initialData);
   const [estado, setEstado] = React.useState("");
@@ -75,7 +75,7 @@ export function AspirantesManager({ initialData, catalogos }: { initialData: IAs
       eyebrow='Gestión humana'
       titulo='Hoja de vida de aspirantes'
       descripcion='Registro y aprobación de aspirantes. Un aspirante aprobado se precarga al crear el empleado y queda como Contratado.'
-      demo
+      demo={demo}
       acciones={
         <Link href='/gestion-humana/aspirantes/nuevo' className={clasesBoton("primario")}>
           <HiOutlinePlus className='h-4 w-4' aria-hidden='true' />

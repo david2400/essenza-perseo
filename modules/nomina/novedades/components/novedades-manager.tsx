@@ -10,10 +10,10 @@ import { FormNovedad } from "../scenes/form-novedad";
 import { PlanoDdn } from "./plano-ddn";
 import type { IConceptoNomina, INovedad } from "../models/novedad.interface";
 
-const TONO: Record<INovedad["estado"], Tono> = { Pendiente: "advertencia", Aplicada: "exito", Anulada: "neutro" };
+const TONO: Record<INovedad["estado"], Tono> = { Pendiente: "advertencia", Aprobada: "primario", Rechazada: "peligro", Aplicada: "exito", Anulada: "neutro" };
 
 /** Ingreso de novedades de nómina, consulta del periodo y cargue de planos de descuento. */
-export function NovedadesManager({ initialData, empleados, conceptos, tab }: { initialData: INovedad[]; empleados: IEmpleado[]; conceptos: IConceptoNomina[]; tab?: string }) {
+export function NovedadesManager({ demo = true, initialData, empleados, conceptos, tab }: { demo?: boolean; initialData: INovedad[]; empleados: IEmpleado[]; conceptos: IConceptoNomina[]; tab?: string }) {
   const [filas, setFilas] = React.useState(initialData);
   const [pestana, setPestana] = React.useState(tab ?? "ingresar");
   const [tipo, setTipo] = React.useState("");
@@ -41,7 +41,7 @@ export function NovedadesManager({ initialData, empleados, conceptos, tab }: { i
   const pend = filas.filter((n) => n.estado === "Pendiente");
 
   return (
-    <Pagina eyebrow='Movimientos de nómina' titulo='Novedades de nómina' descripcion='Horas extras, incapacidades, embargos, vacaciones, libranzas y demás novedades del periodo.' demo>
+    <Pagina eyebrow='Movimientos de nómina' titulo='Novedades de nómina' descripcion='Horas extras, incapacidades, embargos, vacaciones, libranzas y demás novedades del periodo.' demo={demo}>
       <GrillaKpi>
         <Kpi etiqueta='Novedades pendientes' valor={pend.length} tono='advertencia' />
         <Kpi etiqueta='Devengos pendientes' valor={cop(pend.filter((n) => n.tipo === "Devengo").reduce((s, n) => s + n.valor, 0))} tono='exito' />
@@ -70,7 +70,7 @@ export function NovedadesManager({ initialData, empleados, conceptos, tab }: { i
               barra={
                 <>
                   <Selector aria-label='Tipo' className='w-36' value={tipo} onChange={(e) => setTipo(e.target.value)} opciones={["Devengo", "Deducción"]} vacio='Todos' />
-                  <Selector aria-label='Estado' className='w-36' value={estado} onChange={(e) => setEstado(e.target.value)} opciones={["Pendiente", "Aplicada", "Anulada"]} vacio='Todos' />
+                  <Selector aria-label='Estado' className='w-36' value={estado} onChange={(e) => setEstado(e.target.value)} opciones={["Pendiente", "Aprobada", "Rechazada", "Aplicada", "Anulada"]} vacio='Todos' />
                 </>
               }
             />

@@ -6,12 +6,12 @@ import { CatalogoRemoto } from "@/modules/shared";
 type Datos = Record<"puc" | "acumuladores" | "distribucion" | "conceptos" | "centros", Registro[]>;
 
 /** Configuración contable: plan de cuentas por concepto, acumuladores y distribución por empleado. */
-export function ConfiguracionContableManager({ datos }: { datos: Datos }) {
+export function ConfiguracionContableManager({ datos, demo = true }: { datos: Datos; demo?: boolean }) {
   const conceptos = datos.conceptos.map((c) => String(c.abreviado));
   const centros = datos.centros.map((c) => ({ valor: String(c.codigo), texto: `${c.codigo} · ${c.nombre}` }));
   const nat = ["D", "C"];
   return (
-    <Pagina eyebrow='Contabilidad' titulo='Configuración contable' descripcion='Cuentas que afecta cada concepto, acumuladores y distribución del costo por empleado.' demo>
+    <Pagina eyebrow='Contabilidad' titulo='Configuración contable' descripcion='Cuentas que afecta cada concepto, acumuladores y distribución del costo por empleado.' demo={demo}>
       <Pestanas
         items={[
           { valor: "puc", texto: "Plan de cuentas (PUC afecta)" },

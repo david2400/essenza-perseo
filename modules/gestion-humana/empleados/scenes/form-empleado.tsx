@@ -45,7 +45,7 @@ const OBLIGATORIOS_EXTERNO: Record<number, string[]> = {
 };
 
 /** Wizard de creación/edición de la hoja de vida (Empleados_controller::crear / editar). */
-export function FormEmpleado({ empleado, catalogos }: { empleado?: IEmpleado; catalogos: ICatalogos }) {
+export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: boolean; empleado?: IEmpleado; catalogos: ICatalogos }) {
   const { afp: AFP, arl: ARL, areas: AREAS, bancos: BANCOS, cajas: CAJAS, cargos: CARGOS, centros: CENTROS, cesantias: CESANTIAS, ciudades: CIUDADES, eps: EPS, jornadas: JORNADAS, unidades: UNIDADES } = catalogos;
   const router = useRouter();
   const [paso, setPaso] = React.useState(0);
@@ -82,11 +82,12 @@ export function FormEmpleado({ empleado, catalogos }: { empleado?: IEmpleado; ca
           caja: empleado.caja,
           arl: empleado.arl,
           riesgo: String(empleado.riesgoArl),
-          centroTrabajo: "Sede administrativa",
+          centroTrabajo: empleado.centroTrabajo ?? "",
           subtipo: "00",
           banco: empleado.banco,
           tipoCuenta: "Ahorros",
           cuenta: empleado.cuenta,
+          ...empleado.formulario,
         }
       : { tipoDocumento: "CC", subtipo: "00", tipoEmpleado: "Planta", empresa: "Comfenalco Quindío", caja: catalogos.cajas[0] ?? "", riesgo: "1" },
   );
@@ -145,7 +146,7 @@ export function FormEmpleado({ empleado, catalogos }: { empleado?: IEmpleado; ca
       eyebrow='Gestión humana · Empleados'
       titulo={empleado ? `Editar · ${empleado.nombre}` : "Nuevo empleado"}
       descripcion='Los campos con * son obligatorios. Para empleados externos se crea un contrato externo con fecha de inicio, fin y salario.'
-      demo
+      demo={demo}
       ancho='7xl'>
       {precarga === "aspirante" ? (
         <Aviso tono='info' icono={HiOutlineSparkles} titulo={`Cédula ${Number(v("cedula")).toLocaleString("es-CO")} encontrada en hoja de vida de aspirantes`}>
@@ -220,7 +221,7 @@ export function FormEmpleado({ empleado, catalogos }: { empleado?: IEmpleado; ca
                   <Selector value={v("ciudadNacimiento")} onChange={set("ciudadNacimiento")} opciones={CIUDADES} vacio='Seleccione…' />
                 </Campo>
                 <Campo etiqueta='Estado civil' requerido={!externo} error={err("estadoCivil")}>
-                  <Selector value={v("estadoCivil")} onChange={set("estadoCivil")} opciones={["Soltero(a)", "Casado(a)", "Unión libre", "Separado(a)", "Viudo(a)"]} vacio='Seleccione…' />
+                  <Selector value={v("estadoCivil")} onChange={set("estadoCivil")} opciones={["Soltero(a)", "Casado(a)", "Unión libre", "Divorciado(a)", "Viudo(a)"]} vacio='Seleccione…' />
                 </Campo>
                 {/Casado|Unión/.test(v("estadoCivil")) ? (
                   <Campo etiqueta='Ocupación de la pareja' requerido={!externo} error={err("ocupacionPareja")}>
@@ -361,7 +362,7 @@ export function FormEmpleado({ empleado, catalogos }: { empleado?: IEmpleado; ca
                       <Selector value={v("arl")} onChange={set("arl")} opciones={ARL} vacio='Seleccione…' />
                     </Campo>
                     <Campo etiqueta='Centro de trabajo ARL' requerido error={err("centroTrabajo")}>
-                      <Selector value={v("centroTrabajo")} onChange={set("centroTrabajo")} opciones={["Sede administrativa", "IPS Comfenalco", "Colegio Comfenalco", "Parque Los Arrieros"]} vacio='Seleccione…' />
+                      <Selector value={v("centroTrabajo")} onChange={set("centroTrabajo")} opciones={catalogos.centrosTrabajo} vacio='Seleccione…' />
                     </Campo>
                     <Campo etiqueta='Clase de riesgo'>
                       <Selector value={v("riesgo")} onChange={set("riesgo")} opciones={RIESGOS} />
@@ -398,7 +399,7 @@ export function FormEmpleado({ empleado, catalogos }: { empleado?: IEmpleado; ca
                     <Selector value={v("banco")} onChange={set("banco")} opciones={BANCOS} vacio='Seleccione…' />
                   </Campo>
                   <Campo etiqueta='Tipo de cuenta' requerido={!externo} error={err("tipoCuenta")}>
-                    <Selector value={v("tipoCuenta")} onChange={set("tipoCuenta")} opciones={["Ahorros", "Corriente", "Depósito electrónico"]} vacio='Seleccione…' />
+                    <Selector value={v("tipoCuenta")} onChange={set("tipoCuenta")} opciones={["Ahorros", "Corriente"]} vacio='Seleccione…' />
                   </Campo>
                   <Campo etiqueta='Número de cuenta' requerido={!externo} error={err("cuenta")}>
                     <Entrada inputMode='numeric' value={v("cuenta")} onChange={set("cuenta")} />

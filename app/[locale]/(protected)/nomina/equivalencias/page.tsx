@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
-import { getRegistrosVarios, type Registro } from "@/server/domains/tablas/registros";
+import { getRegistrosVarios, registrosEsDemo, type Registro } from "@/server/domains/tablas/registros";
 import { EquivalenciasManager } from "@/modules/nomina/equivalencias";
 
 export const metadata: Metadata = { title: "Equivalencias de conceptos" };
@@ -16,5 +16,5 @@ export default async function EquivalenciasPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="las equivalencias" detalle={(e as Error).message} />;
   }
-  return <EquivalenciasManager datos={datos} />;
+  return <EquivalenciasManager datos={datos} demo={registrosEsDemo(["equivalencias", "conceptos"])} />;
 }

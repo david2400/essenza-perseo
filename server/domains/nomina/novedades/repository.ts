@@ -3,19 +3,24 @@ import "server-only";
 import { ACTIVOS } from "@/server/demo/base";
 import { CONCEPTOS_NOVEDAD, NOVEDADES } from "@/server/demo/nomina";
 import { ServerApiError } from "@/server/lib/types";
+import { modoDemo } from "@/server/lib/fuente-datos";
+import { novedadPerseo } from "./perseo";
 import type { IConceptoNomina, INovedad, INovedadForm, IPlanoDdnFila } from "./types";
 
-/** Novedades de nómina (/api/payroll/novelties). */
+/** Novedades de nómina. PERSEO_DEMO=true: datos de ejemplo; si no, perseo.ts (/api/payroll/novelties). */
 let novedades: INovedad[] = [...NOVEDADES];
 
 export const novedadRepository = {
   async list(): Promise<INovedad[]> {
+    if (!modoDemo()) return novedadPerseo.list();
     return novedades;
   },
   async conceptos(): Promise<IConceptoNomina[]> {
+    if (!modoDemo()) return novedadPerseo.conceptos();
     return CONCEPTOS_NOVEDAD;
   },
   async guardar(f: INovedadForm): Promise<INovedad> {
+    if (!modoDemo()) return novedadPerseo.guardar(f);
     const e = ACTIVOS.find((x) => x.id === f.empleadoId);
     if (!e) throw new ServerApiError({ message: "El empleado no tiene contrato activo.", status: 409 });
     const c = CONCEPTOS_NOVEDAD.find((x) => x.id === f.conceptoId);
@@ -44,6 +49,7 @@ export const novedadRepository = {
     return n;
   },
   async anular(id: number): Promise<INovedad> {
+    if (!modoDemo()) return novedadPerseo.anular(id);
     const n = novedades.find((x) => x.id === id);
     if (!n) throw new ServerApiError({ message: "La novedad no existe.", status: 404 });
     if (n.estado === "Aplicada") throw new ServerApiError({ message: "La novedad ya fue aplicada en una nómina y no se puede anular.", status: 409 });
@@ -53,6 +59,7 @@ export const novedadRepository = {
   },
   /** Valida un plano de descuentos (cédula;concepto;valor;cuotas). */
   async validarPlano(contenido: string, separador: string): Promise<IPlanoDdnFila[]> {
+    if (!modoDemo()) return novedadPerseo.validarPlano(contenido, separador);
     return contenido
       .split(/\r?\n/)
       .map((l) => l.trim())
@@ -66,6 +73,7 @@ export const novedadRepository = {
       });
   },
   async cargarPlano(filas: IPlanoDdnFila[]): Promise<number> {
+    if (!modoDemo()) return novedadPerseo.cargarPlano(filas);
     const validas = filas.filter((f) => f.resultado === "OK");
     for (const f of validas) {
       const c = CONCEPTOS_NOVEDAD.find((x) => x.abreviado === f.concepto || x.id === f.concepto)!;

@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
-import { getRegistrosVarios, type Registro } from "@/server/domains/tablas/registros";
+import { getRegistrosVarios, registrosEsDemo, type Registro } from "@/server/domains/tablas/registros";
 import { EstructuraManager } from "@/modules/organizacion/estructura";
 
 export const metadata: Metadata = { title: "Estructura organizacional" };
@@ -16,5 +16,5 @@ export default async function EstructuraPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="la estructura organizacional" detalle={(e as Error).message} />;
   }
-  return <EstructuraManager datos={datos} />;
+  return <EstructuraManager datos={datos} demo={registrosEsDemo(["unidades", "areas", "cargos"])} />;
 }

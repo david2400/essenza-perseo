@@ -1,53 +1,86 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlinePlus, HiOutlineDocumentArrowDown } from "react-icons/hi2";
-import { Boton, BotonIcono, Campo, Entrada, Formulario, Pagina, PanelLateral, Persona, Pill, Selector, Tabla, Tarjeta, fecha, notificar, type Columna } from "@/components/perseo";
-import { registrarInhabilidadServerAction } from "@/app/[locale]/(protected)/gestion-humana/inhabilidades/actions";
+import { HiOutlineArrowUpTray, HiOutlineDocumentArrowDown, HiOutlineTrash } from "react-icons/hi2";
+import { Boton, BotonIcono, Campo, Confirmar, Entrada, Formulario, Pagina, PanelLateral, Persona, Pill, Selector, Tabla, Tarjeta, fecha, notificar, type Columna } from "@/components/perseo";
+import {
+  cargarInhabilidadServerAction,
+  eliminarInhabilidadServerAction,
+  listarInhabilidadesServerAction,
+  urlInhabilidadServerAction,
+} from "@/app/[locale]/(protected)/gestion-humana/inhabilidades/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IInhabilidad } from "../models/inhabilidad.interface";
 
-const TIPOS = ["Disciplinaria (Procuraduría)", "Fiscal (Contraloría)", "Penal (Policía)", "Medidas correctivas (RNMC)", "Delitos sexuales (Ley 1918)"];
-const RESULTADOS = ["Sin registros", "Con registros"];
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const OPC_MESES = MESES.map((m, i) => ({ valor: String(i + 1), texto: m }));
 
-/** Consultas de inhabilidades y delitos sexuales de aspirantes y empleados. */
-export function InhabilidadesManager({ initialData }: { initialData: IInhabilidad[] }) {
+/**
+ * Consulta mensual de inhabilidades y delitos sexuales (Inhabilidades / ReporteInhabilidades del PHP):
+ * por empleado y mes se adjunta el certificado. "Ingreso" (mes 0) es la consulta al vincularse.
+ */
+export function InhabilidadesManager({ demo = true, initialData, anio: anioInicial, mes: mesInicial }: { demo?: boolean; initialData: IInhabilidad[]; anio: number; mes: number }) {
   const [filas, setFilas] = React.useState(initialData);
-  const [resultado, setResultado] = React.useState("");
-  const [desde, setDesde] = React.useState("");
-  const [hasta, setHasta] = React.useState("");
+  const [anio, setAnio] = React.useState(anioInicial);
+  const [mes, setMes] = React.useState(mesInicial);
   const [abierto, setAbierto] = React.useState(false);
   const [guardando, setGuardando] = React.useState(false);
+  const [eliminar, setEliminar] = React.useState<IInhabilidad | null>(null);
+  const [ingreso, setIngreso] = React.useState(false);
 
-  const visibles = filas.filter((r) => (!resultado || r.resultado === resultado) && (!desde || r.fechaConsulta >= desde) && (!hasta || r.fechaConsulta <= hasta));
+  const consultar = async (a: number, m: number) => {
+    setAnio(a);
+    setMes(m);
+    const r = await ejecutarAccion(() => listarInhabilidadesServerAction({ anio: a, mes: m }));
+    if (r) setFilas(r);
+  };
 
-  const registrar = async (e: React.FormEvent<HTMLFormElement>) => {
+  const cargar = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const v = (k: string) => String(f.get(k) ?? "").trim();
+    const datos = new FormData(e.currentTarget);
+    if (ingreso) datos.set("mes", "0");
     setGuardando(true);
-    const r = await ejecutarAccion(
-      () => registrarInhabilidadServerAction({ cedula: v("cedula"), nombre: v("nombre"), tipo: v("tipo"), fechaConsulta: v("fechaConsulta"), resultado: v("resultado") }),
-      "Consulta registrada.",
-    );
+    const r = await ejecutarAccion(() => cargarInhabilidadServerAction(datos), "Certificado cargado.");
     setGuardando(false);
     if (r) {
-      setFilas((fs) => [r, ...fs]);
+      if (r.anio === anio && (!mes || r.mes === mes)) setFilas((fs) => [r, ...fs]);
       setAbierto(false);
     }
   };
 
+  const descargar = async (r: IInhabilidad) => {
+    const url = await ejecutarAccion(() => urlInhabilidadServerAction(r));
+    if (url) window.open(url, "_blank", "noopener");
+    else if (url === null && demo) notificar("Los datos de ejemplo no tienen archivo adjunto.");
+  };
+
+  const confirmarEliminar = async () => {
+    if (!eliminar) return;
+    const ok = await ejecutarAccion(() => eliminarInhabilidadServerAction(eliminar), "Certificado eliminado.");
+    if (ok) setFilas((fs) => fs.filter((x) => x.id !== eliminar.id));
+    setEliminar(null);
+  };
+
   const columnas: Columna<IInhabilidad>[] = [
-    { id: "f", titulo: "Fecha consulta", valor: (r) => r.fechaConsulta, celda: (r) => fecha(r.fechaConsulta) },
-    { id: "n", titulo: "Persona", valor: (r) => `${r.nombre} ${r.cedula}`, celda: (r) => <Persona nombre={r.nombre} detalle={`CC ${r.cedula}`} />, fija: true },
-    { id: "t", titulo: "Tipo de consulta", valor: (r) => r.tipo },
-    { id: "r", titulo: "Resultado", valor: (r) => r.resultado, celda: (r) => <Pill tono={r.resultado === "Sin registros" ? "exito" : "peligro"}>{r.resultado}</Pill> },
-    { id: "u", titulo: "Consultado por", valor: (r) => r.usuario },
+    { id: "n", titulo: "Empleado", valor: (r) => `${r.nombre} ${r.cedula}`, celda: (r) => <Persona nombre={r.nombre} detalle={`Doc. ${r.cedula}`} />, fija: true },
+    { id: "p", titulo: "Periodo", valor: (r) => r.anio * 100 + r.mes, celda: (r) => (r.mes ? `${MESES[r.mes - 1]} ${r.anio}` : `Ingreso ${r.anio}`) },
     {
-      id: "s",
-      titulo: <span className='sr-only'>Soporte</span>,
+      id: "t",
+      titulo: "Tipo",
+      valor: (r) => (r.fechaIngreso ? "Ingreso" : "Mensual"),
+      celda: (r) => (r.fechaIngreso ? <Pill tono='info'>Ingreso · {fecha(r.fechaIngreso)}</Pill> : <Pill tono='neutro'>Mensual</Pill>),
+    },
+    { id: "a", titulo: "Certificado", valor: (r) => r.archivo },
+    {
+      id: "x",
+      titulo: <span className='sr-only'>Acciones</span>,
       alinear: "der",
-      celda: () => <BotonIcono icono={HiOutlineDocumentArrowDown} etiqueta='Descargar soporte' onClick={() => notificar("El soporte se descargará cuando perseo_java exponga los adjuntos.")} />,
+      celda: (r) => (
+        <div className='flex justify-end gap-1'>
+          <BotonIcono icono={HiOutlineDocumentArrowDown} etiqueta='Descargar certificado' onClick={() => descargar(r)} />
+          <BotonIcono icono={HiOutlineTrash} etiqueta='Eliminar certificado' tono='peligro' onClick={() => setEliminar(r)} />
+        </div>
+      ),
     },
   ];
 
@@ -55,59 +88,70 @@ export function InhabilidadesManager({ initialData }: { initialData: IInhabilida
     <Pagina
       eyebrow='Gestión humana'
       titulo='Consultas de inhabilidades y delitos sexuales'
-      descripcion='Registro de las consultas en Procuraduría, Contraloría, Policía y RNMC hechas a aspirantes y empleados.'
-      demo
+      descripcion='Certificado mensual de la consulta de antecedentes de cada empleado, y la consulta de ingreso.'
+      demo={demo}
       acciones={
-        <Boton variante='primario' icono={HiOutlinePlus} onClick={() => setAbierto(true)}>
-          Ingresar registro
+        <Boton variante='primario' icono={HiOutlineArrowUpTray} onClick={() => setAbierto(true)}>
+          Cargar certificado
         </Boton>
       }>
       <Tarjeta>
         <Tabla
           columnas={columnas}
-          filas={visibles}
+          filas={filas}
           clave={(r) => r.id}
           buscar='Buscar por cédula o nombre'
           exportar='inhabilidades'
           barra={
             <>
-              <Entrada type='date' aria-label='Desde' className='w-40' value={desde} onChange={(e) => setDesde(e.target.value)} />
-              <Entrada type='date' aria-label='Hasta' className='w-40' value={hasta} onChange={(e) => setHasta(e.target.value)} />
-              <Selector aria-label='Resultado' className='w-40' value={resultado} onChange={(e) => setResultado(e.target.value)} opciones={RESULTADOS} vacio='Todos' />
+              <Entrada type='number' aria-label='Año' className='w-28' value={anio} min={2000} max={2999} onChange={(e) => consultar(Number(e.target.value), mes)} />
+              <Selector aria-label='Mes' className='w-40' value={String(mes || "")} onChange={(e) => consultar(anio, Number(e.target.value))} opciones={OPC_MESES} vacio='Todos los meses' />
             </>
           }
         />
       </Tarjeta>
-      <PanelLateral abierto={abierto} alCambiar={setAbierto} titulo='Ingresar registro' descripcion='Resultado de la consulta de antecedentes.'>
-        <form id='form-inhabilidad' onSubmit={registrar}>
+      <PanelLateral abierto={abierto} alCambiar={setAbierto} titulo='Cargar certificado' descripcion='PDF de la consulta de inhabilidades del empleado.'>
+        <form id='form-inhabilidad' onSubmit={cargar}>
           <Formulario columnas={1}>
-            <Campo etiqueta='Cédula' requerido>
+            <Campo etiqueta='Identificación del empleado' requerido>
               <Entrada name='cedula' inputMode='numeric' required />
             </Campo>
-            <Campo etiqueta='Nombre completo' requerido>
-              <Entrada name='nombre' required />
+            <Campo etiqueta='Consulta de ingreso' ayuda='Marque si es la consulta hecha al vincular al empleado.'>
+              <Selector value={ingreso ? "Sí" : "No"} onChange={(e) => setIngreso(e.target.value === "Sí")} opciones={["No", "Sí"]} />
             </Campo>
-            <Campo etiqueta='Tipo de consulta' requerido>
-              <Selector name='tipo' opciones={TIPOS} required />
+            {ingreso ? (
+              <Campo etiqueta='Fecha de ingreso' requerido>
+                <Entrada name='fechaIngreso' type='date' required />
+              </Campo>
+            ) : (
+              <Campo etiqueta='Mes' requerido>
+                <Selector name='mes' opciones={OPC_MESES} defaultValue={String(mes || new Date().getMonth() + 1)} required />
+              </Campo>
+            )}
+            <Campo etiqueta='Año' requerido>
+              <Entrada name='anio' type='number' defaultValue={anio} min={2000} max={2999} required />
             </Campo>
-            <Campo etiqueta='Fecha de consulta' requerido>
-              <Entrada name='fechaConsulta' type='date' defaultValue='2026-12-14' required />
-            </Campo>
-            <Campo etiqueta='Resultado' requerido>
-              <Selector name='resultado' opciones={RESULTADOS} required />
-            </Campo>
-            <Campo etiqueta='Certificado' ayuda='PDF de la consulta. Se adjuntará cuando perseo_java reciba archivos.'>
-              <Entrada name='certificado' type='file' accept='application/pdf' />
+            <Campo etiqueta='Certificado' requerido>
+              <Entrada name='archivo' type='file' accept='application/pdf,image/*' required />
             </Campo>
           </Formulario>
           <div className='mt-5 flex justify-end gap-2'>
             <Boton onClick={() => setAbierto(false)}>Cancelar</Boton>
             <Boton type='submit' variante='primario' disabled={guardando}>
-              Guardar
+              Cargar
             </Boton>
           </div>
         </form>
       </PanelLateral>
+      <Confirmar
+        abierto={eliminar !== null}
+        alCambiar={(v) => !v && setEliminar(null)}
+        titulo='Eliminar certificado'
+        mensaje={eliminar ? `Se eliminará el certificado de ${eliminar.nombre} (${eliminar.mes ? MESES[eliminar.mes - 1] : "ingreso"} ${eliminar.anio}).` : ""}
+        textoAccion='Eliminar'
+        variante='peligro'
+        alConfirmar={confirmarEliminar}
+      />
     </Pagina>
   );
 }

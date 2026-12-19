@@ -62,12 +62,12 @@ function validacion(e: IEmpleado) {
   return { items, pct: (items.filter((i) => i.ok).length / items.length) * 100 };
 }
 
-export function HojaVida({
+export function HojaVida({ demo = true,
   hojaVida,
   contratos,
   catalogos,
   tab,
-}: {
+}: { demo?: boolean;
   hojaVida: IHojaVida;
   contratos: IContrato[];
   catalogos: ICatalogos;
@@ -79,7 +79,7 @@ export function HojaVida({
     <Pagina
       eyebrow='Gestión humana · Hoja de vida'
       titulo={e.nombre}
-      demo
+      demo={demo}
       acciones={
         <>
           <Boton icono={HiOutlineDocumentArrowDown} onClick={() => notificar("Se generó el certificado laboral.")}>

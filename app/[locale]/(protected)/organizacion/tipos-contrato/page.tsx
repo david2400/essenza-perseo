@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
-import { getRegistrosVarios, type Registro } from "@/server/domains/tablas/registros";
+import { getRegistrosVarios, registrosEsDemo, type Registro } from "@/server/domains/tablas/registros";
 import { TiposContratoManager } from "@/modules/organizacion/tipos-contrato";
 
 export const metadata: Metadata = { title: "Tipos de contrato" };
@@ -16,5 +16,5 @@ export default async function TiposContratoPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los tipos de contrato" detalle={(e as Error).message} />;
   }
-  return <TiposContratoManager datos={datos} />;
+  return <TiposContratoManager datos={datos} demo={registrosEsDemo(["tipos-contrato", "frecuencias"])} />;
 }

@@ -164,15 +164,17 @@ export const INHABILIDADES: IInhabilidad[] = (() => {
   const r = azar(5150);
   return Array.from({ length: 18 }, (_, i) => {
     const e = EMPLEADOS[(i * 11 + 3) % EMPLEADOS.length]!;
+    const mes = entre(r, 1, 12);
     return {
       id: i + 1,
+      empleadoId: e.id,
       cedula: e.cedula,
       nombre: e.nombre,
-      tipo: elegir(r, ["Disciplinaria (Procuraduría)", "Fiscal (Contraloría)", "Penal (Policía)", "Medidas correctivas (RNMC)"]),
-      fechaConsulta: `2026-${String(entre(r, 1, 12)).padStart(2, "0")}-${String(entre(r, 1, 28)).padStart(2, "0")}`,
-      resultado: elegir(r, ["Sin registros", "Sin registros", "Sin registros", "Con registros"]),
-      usuario: elegir(r, ["dlopez", "mgiraldo"]),
-      estado: "A",
+      mes,
+      anio: 2026,
+      mesReporte: i % 5 === 0 ? 0 : mes,
+      fechaIngreso: i % 5 === 0 ? e.fechaIngreso : null,
+      archivo: `inhabilidad_${e.cedula}_2026_${String(mes).padStart(2, "0")}.pdf`,
     };
   });
 })();

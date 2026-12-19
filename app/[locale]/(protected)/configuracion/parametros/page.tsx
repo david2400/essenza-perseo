@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getParametrosNomina, type IParametrosAnio } from "@/server/domains/configuracion/parametros";
@@ -16,5 +17,5 @@ export default async function ParametrosNominaPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los parámetros" detalle={(e as Error).message} />;
   }
-  return <ParametrosManager initialData={anios} />;
+  return <ParametrosManager demo={modoDemo()} initialData={anios} />;
 }

@@ -12,7 +12,7 @@ const HOY = "2026-12-13";
 const diasHasta = (iso: string) => Math.round((Date.parse(iso) - Date.parse(HOY)) / 86_400_000);
 
 /** Contratos de todos los empleados con vencimientos y otro sí. */
-export function ContratosManager({ initialData, catalogos }: { initialData: IContrato[]; catalogos: ICatalogos }) {
+export function ContratosManager({ demo = true, initialData, catalogos }: { demo?: boolean; initialData: IContrato[]; catalogos: ICatalogos }) {
   const CONTRATOS = initialData;
   const router = useRouter();
   const [estado, setEstado] = React.useState("A");
@@ -52,7 +52,7 @@ export function ContratosManager({ initialData, catalogos }: { initialData: ICon
   ];
 
   return (
-    <Pagina eyebrow='Gestión humana' titulo='Contratos' descripcion='Contratos de todos los empleados con su historial de otro sí, vencimientos y retiros.' demo>
+    <Pagina eyebrow='Gestión humana' titulo='Contratos' descripcion='Contratos de todos los empleados con su historial de otro sí, vencimientos y retiros.' demo={demo}>
       <GrillaKpi>
         <Kpi etiqueta='Contratos vigentes' valor={vigentes.length} icono={HiOutlineDocumentText} />
         <Kpi etiqueta='Vencen en 30 días' valor={por(30)} icono={HiOutlineClock} tono='peligro' />

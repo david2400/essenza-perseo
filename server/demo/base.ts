@@ -110,7 +110,7 @@ export const EMPLEADOS: EmpleadoDemo[] = (() => {
       banco: elegir(r, BANCOS),
       cuenta: String(entre(r, 10_000_000, 99_999_999)) + String(entre(r, 100, 999)),
       tipoEmpleado: tipoContrato === "Aprendizaje SENA" ? "Aprendiz" : i % 23 === 4 ? "Externo" : "Planta",
-      estadoCivil: elegir(r, ["Soltero(a)", "Casado(a)", "Unión libre", "Separado(a)"]),
+      estadoCivil: elegir(r, ["Soltero(a)", "Casado(a)", "Unión libre", "Divorciado(a)"]),
     };
   });
 })();

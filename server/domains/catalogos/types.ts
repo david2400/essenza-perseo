@@ -25,4 +25,6 @@ export interface ICatalogos {
   jornadas: string[];
   centros: ICentroOperacion[];
   motivosRetiro: string[];
+  /** Centros de trabajo ARL (CentroTrabajoId del PHP). */
+  centrosTrabajo: string[];
 }

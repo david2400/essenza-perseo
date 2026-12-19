@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getPrenomina, type IPrenominaFila } from "@/server/domains/nomina/prenomina";
@@ -20,5 +21,5 @@ export default async function PrenominaPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="la prenómina" detalle={(e as Error).message} />;
   }
-  return <PrenominaManager initialData={filas} periodo={periodo} areas={catalogos.areas} />;
+  return <PrenominaManager demo={modoDemo()} initialData={filas} periodo={periodo} areas={catalogos.areas} />;
 }

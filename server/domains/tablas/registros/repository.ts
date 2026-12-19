@@ -1,20 +1,28 @@
 import "server-only";
 
 import { REGISTROS } from "@/server/demo/registros";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { ServerApiError } from "@/server/lib/types";
+import { registroPerseo, tieneEndpoint } from "./perseo";
 import type { Registro, TipoRegistro } from "./types";
 
 /**
- * Catálogos administrables. Hoy en memoria; en perseo_java existen /catalogs/* para áreas, bancos,
- * unidades de negocio, cargos, centros de costo, jornadas, frecuencias, motivos de retiro, etc.
+ * Catálogos administrables. Los que tienen endpoint en perseo_java (/api/catalogs/*, ver ./perseo.ts)
+ * se leen y escriben allí; el resto (o todos con PERSEO_DEMO=true) usa los datos de ejemplo en memoria.
  */
+const remoto = (tipo: TipoRegistro) => !modoDemo() && tieneEndpoint(tipo);
+/** El catálogo `tipo` usa datos de ejemplo (para la etiqueta "Datos de ejemplo" de la pantalla). */
+export const registroEsDemo = (tipo: TipoRegistro) => !remoto(tipo);
+
 const datos: Record<string, Registro[]> = Object.fromEntries(Object.entries(REGISTROS).map(([k, v]) => [k, [...v]]));
 
 export const registroRepository = {
   async list(tipo: TipoRegistro): Promise<Registro[]> {
+    if (remoto(tipo)) return registroPerseo.list(tipo);
     return datos[tipo] ?? [];
   },
   async guardar(tipo: TipoRegistro, registro: Registro, nuevo: boolean, idCampo = "id"): Promise<Registro> {
+    if (remoto(tipo)) return registroPerseo.guardar(tipo, registro, nuevo);
     const fs = datos[tipo] ?? (datos[tipo] = []);
     const nombre = String(registro.nombre ?? registro.descripcion ?? "").trim().toLowerCase();
     if (nombre && fs.some((f) => String(f.nombre ?? "").trim().toLowerCase() === nombre && f[idCampo] !== registro[idCampo]))
@@ -31,6 +39,7 @@ export const registroRepository = {
     return registro;
   },
   async cambiarEstado(tipo: TipoRegistro, id: Registro[string], estado: "A" | "I", idCampo = "id"): Promise<void> {
+    if (remoto(tipo)) return registroPerseo.cambiarEstado(tipo, id, estado);
     const fs = datos[tipo] ?? [];
     if (!fs.some((f) => f[idCampo] === id)) throw new ServerApiError({ message: "El registro no existe.", status: 404 });
     datos[tipo] = fs.map((f) => (f[idCampo] === id ? { ...f, estado } : f));

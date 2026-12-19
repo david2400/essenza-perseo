@@ -2,20 +2,25 @@ import "server-only";
 
 import { PERIODOS } from "@/server/demo/nomina";
 import { ServerApiError } from "@/server/lib/types";
+import { modoDemo } from "@/server/lib/fuente-datos";
+import { periodoPerseo } from "./perseo";
 import { FLUJO_PERIODO, type IPeriodo } from "./types";
 
-/** Periodos de nómina (/api/payroll/periods en perseo_java). */
+/** Periodos de nómina. PERSEO_DEMO=true: datos de ejemplo; si no, perseo.ts (/api/payroll/periods). */
 let periodos: IPeriodo[] = [...PERIODOS];
 
 export const periodoRepository = {
   async list(): Promise<IPeriodo[]> {
+    if (!modoDemo()) return periodoPerseo.list();
     return periodos;
   },
   async actual(): Promise<IPeriodo> {
+    if (!modoDemo()) return periodoPerseo.actual();
     return periodos.find((p) => !["Cerrado", "Anulado"].includes(p.estado)) ?? periodos[0]!;
   },
   /** Avanza al siguiente estado del flujo (Abierto → … → Cerrado). */
   async avanzar(id: number): Promise<IPeriodo> {
+    if (!modoDemo()) return periodoPerseo.avanzar(id);
     const p = periodos.find((x) => x.id === id);
     if (!p) throw new ServerApiError({ message: "El periodo no existe.", status: 404 });
     const i = FLUJO_PERIODO.indexOf(p.estado);
@@ -25,6 +30,7 @@ export const periodoRepository = {
     return nuevo;
   },
   async anular(id: number): Promise<IPeriodo> {
+    if (!modoDemo()) return periodoPerseo.anular(id);
     const p = periodos.find((x) => x.id === id);
     if (!p) throw new ServerApiError({ message: "El periodo no existe.", status: 404 });
     if (["Aprobado", "Pagado", "Cerrado", "Anulado"].includes(p.estado)) throw new ServerApiError({ message: `No se puede anular un periodo ${p.estado.toLowerCase()}.`, status: 409 });

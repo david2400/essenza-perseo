@@ -10,7 +10,7 @@ import type { IEmpleado } from "../models/empleado.interface";
 const FILTROS_INICIALES = { estado: "Activo", unidad: "", area: "", centro: "", tipo: "" };
 
 /** Listado de empleados con filtros (Empleados_controller::listar del PHP). */
-export function EmpleadosManager({ initialData, catalogos }: { initialData: IEmpleado[]; catalogos: ICatalogos }) {
+export function EmpleadosManager({ demo = true, initialData, catalogos }: { demo?: boolean; initialData: IEmpleado[]; catalogos: ICatalogos }) {
   const EMPLEADOS = initialData;
   const router = useRouter();
   const [f, setF] = React.useState(FILTROS_INICIALES);
@@ -67,7 +67,7 @@ export function EmpleadosManager({ initialData, catalogos }: { initialData: IEmp
       eyebrow='Gestión humana'
       titulo='Empleados'
       descripcion='Hoja de vida de los funcionarios: datos personales, vinculación, contratos y afiliaciones.'
-      demo
+      demo={demo}
       acciones={
         <Link href='/empleados/nuevo' className={clasesBoton("primario")}>
           <HiOutlinePlus className='h-4 w-4' aria-hidden='true' />

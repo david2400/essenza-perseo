@@ -9,13 +9,13 @@ type Datos = Record<"unidades" | "areas" | "cargos", Registro[]>;
 const nombres = (rs: Registro[]) => rs.filter((r) => r.estado === "A").map((r) => String(r.nombre));
 
 /** Unidades/departamentos, áreas y cargos con su árbol jerárquico. */
-export function EstructuraManager({ datos }: { datos: Datos }) {
+export function EstructuraManager({ datos, demo = true }: { datos: Datos; demo?: boolean }) {
   const { unidades, areas, cargos } = datos;
   const [abiertas, setAbiertas] = React.useState<string[]>([String(unidades[0]?.nombre ?? "")]);
   const alternar = (u: string) => setAbiertas((xs) => (xs.includes(u) ? xs.filter((x) => x !== u) : [...xs, u]));
 
   return (
-    <Pagina eyebrow='Organización' titulo='Estructura organizacional' descripcion='Unidades o departamentos, sus áreas y los cargos. Los registros se inactivan, no se eliminan.' demo>
+    <Pagina eyebrow='Organización' titulo='Estructura organizacional' descripcion='Unidades o departamentos, sus áreas y los cargos. Los registros se inactivan, no se eliminan.' demo={demo}>
       <div className='grid gap-4 lg:grid-cols-[18rem_1fr]'>
         <Tarjeta titulo='Árbol de la organización' className='lg:self-start'>
           <ul className='flex flex-col gap-0.5 text-sm'>
@@ -36,7 +36,6 @@ export function EstructuraManager({ datos }: { datos: Datos }) {
                       {hijas.map((a) => (
                         <li key={String(a.id)} className='py-1 text-muted-foreground'>
                           {String(a.nombre)}
-                          <span className='ml-1 text-xs'>· {cargos.filter((c) => c.area === a.nombre).length} cargos</span>
                         </li>
                       ))}
                     </ul>
@@ -58,11 +57,11 @@ export function EstructuraManager({ datos }: { datos: Datos }) {
                 tipo='unidades'
                 singular='la unidad'
                 filas={unidades}
-                columnas={[col.id(), col.texto("nombre", "Nombre"), col.texto("tipo", "Tipo"), col.texto("jefe", "Jefe de área"), col.numero("areas", "Nro. áreas")]}
+                columnas={[col.id(), col.texto("nombre", "Nombre"), col.texto("tipo", "Tipo"), col.texto("jefe", "Jefe (id empleado)")]}
                 campos={[
                   { id: "nombre", etiqueta: "Nombre", requerido: true },
-                  { id: "tipo", etiqueta: "Tipo", tipo: "select", opciones: ["Misional", "Apoyo"] },
-                  { id: "jefe", etiqueta: "Jefe de área" },
+                  { id: "tipo", etiqueta: "Tipo", tipo: "select", opciones: ["Departamento", "Unidad"], requerido: true },
+                  { id: "jefe", etiqueta: "Jefe (id empleado)", tipo: "numero" },
                 ]}
               />
             </Tarjeta>
@@ -73,11 +72,13 @@ export function EstructuraManager({ datos }: { datos: Datos }) {
                 tipo='areas'
                 singular='el área'
                 filas={areas}
-                columnas={[col.id(), col.texto("nombre", "Nombre"), col.texto("unidad", "Unidad"), col.texto("jefe", "Jefe")]}
+                columnas={[col.id(), col.texto("nombre", "Nombre"), col.texto("unidad", "Unidad"), col.texto("unidadPago", "Unidad de pago"), col.texto("jefe", "Jefe (id)"), col.texto("coordinador", "Coordinador (id)")]}
                 campos={[
                   { id: "nombre", etiqueta: "Nombre", requerido: true },
                   { id: "unidad", etiqueta: "Unidad", tipo: "select", opciones: nombres(unidades), requerido: true },
-                  { id: "jefe", etiqueta: "Jefe" },
+                  { id: "unidadPago", etiqueta: "Unidad de pago", tipo: "select", opciones: nombres(unidades), requerido: true },
+                  { id: "jefe", etiqueta: "Jefe (id empleado)", tipo: "numero" },
+                  { id: "coordinador", etiqueta: "Coordinador (id empleado)", tipo: "numero" },
                 ]}
               />
             </Tarjeta>
@@ -88,11 +89,12 @@ export function EstructuraManager({ datos }: { datos: Datos }) {
                 tipo='cargos'
                 singular='el cargo'
                 filas={cargos}
-                columnas={[col.id(), col.texto("nombre", "Cargo"), col.texto("area", "Área"), col.texto("nivel", "Nivel")]}
+                columnas={[col.id(), col.texto("nombre", "Cargo"), col.si("director", "Directivo"), col.si("dobleProgramacion", "Doble programación"), col.numero("vacaciones", "Vacaciones simultáneas")]}
                 campos={[
                   { id: "nombre", etiqueta: "Cargo", requerido: true },
-                  { id: "area", etiqueta: "Área", tipo: "select", opciones: nombres(areas), requerido: true },
-                  { id: "nivel", etiqueta: "Nivel", tipo: "select", opciones: ["Operativo", "Técnico", "Profesional", "Directivo"] },
+                  { id: "director", etiqueta: "Cargo directivo", tipo: "switch" },
+                  { id: "dobleProgramacion", etiqueta: "Doble programación de turnos", tipo: "switch" },
+                  { id: "vacaciones", etiqueta: "Personas en vacaciones al tiempo", tipo: "numero" },
                 ]}
               />
             </Tarjeta>

@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
-import { getRegistrosVarios, type Registro } from "@/server/domains/tablas/registros";
+import { getRegistrosVarios, registrosEsDemo, type Registro } from "@/server/domains/tablas/registros";
 import { FrecuenciasManager } from "@/modules/tablas/frecuencias";
 
 export const metadata: Metadata = { title: "Frecuencias y motivos" };
@@ -16,5 +16,5 @@ export default async function FrecuenciasPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="las frecuencias" detalle={(e as Error).message} />;
   }
-  return <FrecuenciasManager datos={datos} />;
+  return <FrecuenciasManager datos={datos} demo={registrosEsDemo(["frecuencias", "motivos-retiro"])} />;
 }

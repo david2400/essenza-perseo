@@ -56,7 +56,8 @@ export interface INovedad {
   documento: string;
   observacion: string;
   usuario: string;
-  estado: "Pendiente" | "Aplicada" | "Anulada";
+  /** NoveltyStatus de perseo_java: PENDIENTE, APROBADA, RECHAZADA, APLICADA, ANULADA. */
+  estado: "Pendiente" | "Aprobada" | "Rechazada" | "Aplicada" | "Anulada";
 }
 
 export interface INovedadForm {

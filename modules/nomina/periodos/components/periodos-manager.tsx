@@ -19,7 +19,7 @@ export const TONO_PERIODO: Record<EstadoPeriodo, Tono> = {
 };
 
 /** Periodos de nómina y su máquina de estados (Abierto → Cerrado). */
-export function PeriodosManager({ initialData }: { initialData: IPeriodo[] }) {
+export function PeriodosManager({ demo = true, initialData }: { demo?: boolean; initialData: IPeriodo[] }) {
   const [filas, setFilas] = React.useState(initialData);
   const [selId, setSelId] = React.useState<number | null>(initialData[0]?.id ?? null);
   const [estado, setEstado] = React.useState("");
@@ -45,7 +45,7 @@ export function PeriodosManager({ initialData }: { initialData: IPeriodo[] }) {
 
   const actual = filas.find((p) => !["Cerrado", "Anulado"].includes(p.estado));
   return (
-    <Pagina eyebrow='Movimientos de nómina' titulo='Periodos de nómina' descripcion='Estado de cada periodo y las acciones que lo llevan de abierto a cerrado.' demo>
+    <Pagina eyebrow='Movimientos de nómina' titulo='Periodos de nómina' descripcion='Estado de cada periodo y las acciones que lo llevan de abierto a cerrado.' demo={demo}>
       <GrillaKpi>
         <Kpi etiqueta='Periodo en curso' valor={actual?.nombre ?? "—"} detalle={actual?.estado} />
         <Kpi etiqueta='Empleados en el periodo' valor={num(actual?.empleados)} tono='info' />

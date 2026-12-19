@@ -19,7 +19,7 @@ const horas = (t: string) => {
 };
 
 /** Jornadas laborales: horas de liquidación, reales, máximo por turno y horario semanal. */
-export function JornadasManager({ datos }: { datos: Record<"jornadas", Registro[]> }) {
+export function JornadasManager({ datos, demo = true }: { datos: Record<"jornadas", Registro[]>; demo?: boolean }) {
   const jornadas = datos.jornadas;
   const [selId, setSelId] = React.useState(String(jornadas[0]?.id ?? ""));
   const sel = jornadas.find((j) => String(j.id) === selId);
@@ -27,7 +27,7 @@ export function JornadasManager({ datos }: { datos: Record<"jornadas", Registro[
   const total = tramos.reduce((s, t) => s + horas(t), 0);
 
   return (
-    <Pagina eyebrow='Organización' titulo='Jornadas' descripcion='Jornadas de trabajo que se asignan al contrato y que usa la programación de turnos.' demo>
+    <Pagina eyebrow='Organización' titulo='Jornadas' descripcion='Jornadas de trabajo que se asignan al contrato y que usa la programación de turnos.' demo={demo}>
       <Tarjeta>
         <CatalogoRemoto
           tipo='jornadas'
@@ -36,6 +36,7 @@ export function JornadasManager({ datos }: { datos: Record<"jornadas", Registro[
           columnasForm={2}
           columnas={[
             col.texto("nombre", "Descripción", { fija: true }),
+            col.texto("tipo", "Tipo"),
             col.numero("horasLiquidacion", "Horas liquidación"),
             col.numero("horasReales", "Horas reales"),
             col.numero("horasMaxTurno", "Horas máx. turno"),
@@ -43,6 +44,7 @@ export function JornadasManager({ datos }: { datos: Record<"jornadas", Registro[
           ]}
           campos={[
             { id: "nombre", etiqueta: "Descripción", requerido: true, completo: true },
+            { id: "tipo", etiqueta: "Tipo de jornada", tipo: "select", opciones: ["Fija", "Turnos", "Por horas"], requerido: true },
             { id: "horasLiquidacion", etiqueta: "Horas liquidación", tipo: "numero", requerido: true },
             { id: "horasReales", etiqueta: "Horas reales semana", tipo: "numero", requerido: true },
             { id: "horasMaxTurno", etiqueta: "Horas máximas por turno", tipo: "numero" },

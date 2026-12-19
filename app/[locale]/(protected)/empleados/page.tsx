@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getEmpleados, type IEmpleado } from "@/server/domains/gestion-humana/empleados";
@@ -18,5 +19,5 @@ export default async function EmpleadosPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los empleados" detalle={(e as Error).message} />;
   }
-  return <EmpleadosManager initialData={empleados} catalogos={catalogos} />;
+  return <EmpleadosManager demo={modoDemo()} initialData={empleados} catalogos={catalogos} />;
 }

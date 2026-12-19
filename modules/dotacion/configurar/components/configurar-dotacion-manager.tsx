@@ -7,9 +7,9 @@ type Datos = Record<"dotaciones" | "tipos-dotacion" | "articulos" | "tipos-artic
 const nombres = (rs: Registro[]) => rs.filter((r) => r.estado === "A").map((r) => String(r.nombre));
 
 /** Configuración de dotaciones, artículos y proveedores. */
-export function ConfigurarDotacionManager({ datos }: { datos: Datos }) {
+export function ConfigurarDotacionManager({ datos, demo = true }: { datos: Datos; demo?: boolean }) {
   return (
-    <Pagina eyebrow='Dotación' titulo='Configurar dotación' descripcion='Dotaciones que se entregan por cargo, sus artículos y proveedores.' demo>
+    <Pagina eyebrow='Dotación' titulo='Configurar dotación' descripcion='Dotaciones que se entregan por cargo, sus artículos y proveedores.' demo={demo}>
       <Pestanas
         items={[
           { valor: "dotaciones", texto: "Dotaciones" },

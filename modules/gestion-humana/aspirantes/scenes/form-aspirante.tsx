@@ -45,7 +45,7 @@ const SECCIONES = [
 
 type Experiencia = { id: number; empresa: string; cargo: string; ingreso: string; retiro: string; motivo: string; jefe: string; telefono: string; funciones: string };
 
-export function FormAspirante({ aspirante, catalogos }: { aspirante?: IAspirante; catalogos: ICatalogos }) {
+export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: boolean; aspirante?: IAspirante; catalogos: ICatalogos }) {
   const router = useRouter();
   const [activa, setActiva] = React.useState(0);
   const [exps, setExps] = React.useState<Experiencia[]>([
@@ -53,7 +53,11 @@ export function FormAspirante({ aspirante, catalogos }: { aspirante?: IAspirante
   ]);
   const [autoriza, setAutoriza] = React.useState(false);
   const refs = React.useRef<(HTMLElement | null)[]>([]);
-  const [nombre1 = "", nombre2 = "", ap1 = "", ap2 = ""] = (aspirante?.nombre ?? "").split(" ");
+  const [n1 = "", n2 = "", a1 = "", a2 = ""] = (aspirante?.nombre ?? "").split(" ");
+  const nombre1 = aspirante?.nombre1 ?? n1;
+  const nombre2 = aspirante?.nombre2 ?? n2;
+  const ap1 = aspirante?.apellido1 ?? a1;
+  const ap2 = aspirante?.apellido2 ?? a2;
 
   const formRef = React.useRef<HTMLDivElement>(null);
   const valor = (n: string) => (formRef.current?.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value ?? "").trim();
@@ -72,6 +76,14 @@ export function FormAspirante({ aspirante, catalogos }: { aspirante?: IAspirante
           fechaNacimiento: valor("fechaNacimiento"),
           psicologo: valor("psicologo"),
           fechaRegistro: valor("fechaRegistro"),
+          nombre1: valor("nombre1"),
+          nombre2: valor("nombre2"),
+          apellido1: valor("apellido1"),
+          apellido2: valor("apellido2"),
+          tipoDocumento: valor("tipoDocumento"),
+          sexo: valor("sexo"),
+          direccion: valor("direccion"),
+          estadoCivil: valor("estadoCivil"),
         }),
       "Hoja de vida del aspirante guardada.",
     );
@@ -99,7 +111,7 @@ export function FormAspirante({ aspirante, catalogos }: { aspirante?: IAspirante
     <Pagina
       eyebrow='Gestión humana · Aspirantes'
       titulo={aspirante ? aspirante.nombre : "Registrar aspirante"}
-      demo
+      demo={demo}
       acciones={
         <>
           <Boton onClick={guardar}>Guardar</Boton>
@@ -154,7 +166,10 @@ export function FormAspirante({ aspirante, catalogos }: { aspirante?: IAspirante
                 <Entrada name='apellido2' defaultValue={ap2} />
               </Campo>
               <Campo etiqueta='Tipo de documento' requerido>
-                <Selector opciones={["CC", "CE", "PPT", "PA"]} />
+                <Selector name='tipoDocumento' opciones={["CC", "CE", "PPT", "PASAPORTE"]} defaultValue={aspirante?.tipoDocumento ?? "CC"} />
+              </Campo>
+              <Campo etiqueta='Sexo' requerido>
+                <Selector name='sexo' opciones={[{ valor: "F", texto: "Femenino" }, { valor: "M", texto: "Masculino" }]} defaultValue={aspirante?.sexo} vacio='Seleccione…' />
               </Campo>
               <Campo etiqueta='Número de documento' requerido>
                 <Entrada name='cedula' defaultValue={aspirante?.cedula} />
@@ -177,10 +192,10 @@ export function FormAspirante({ aspirante, catalogos }: { aspirante?: IAspirante
                 <Selector opciones={catalogos.ciudades} vacio='Seleccione…' />
               </Campo>
               <Campo etiqueta='Dirección'>
-                <Entrada />
+                <Entrada name='direccion' defaultValue={aspirante?.direccion} />
               </Campo>
               <Campo etiqueta='Estado civil'>
-                <Selector opciones={["Soltero(a)", "Casado(a)", "Unión libre", "Separado(a)"]} vacio='Seleccione…' />
+                <Selector name='estadoCivil' opciones={["Soltero(a)", "Casado(a)", "Unión libre", "Divorciado(a)", "Viudo(a)"]} defaultValue={aspirante?.estadoCivil} vacio='Seleccione…' />
               </Campo>
             </Formulario>,
           )}

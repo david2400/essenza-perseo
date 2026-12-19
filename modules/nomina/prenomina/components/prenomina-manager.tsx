@@ -9,7 +9,7 @@ import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IDetalleNomina, IPrenominaFila } from "../models/prenomina.interface";
 
 /** Prenómina del periodo: resumen por empleado y detalle por concepto. */
-export function PrenominaManager({ initialData, periodo, areas }: { initialData: IPrenominaFila[]; periodo: IPeriodo; areas: string[] }) {
+export function PrenominaManager({ demo = true, initialData, periodo, areas }: { demo?: boolean; initialData: IPrenominaFila[]; periodo: IPeriodo; areas: string[] }) {
   const [filas, setFilas] = React.useState(initialData);
   const [area, setArea] = React.useState("");
   const [generando, setGenerando] = React.useState(false);
@@ -54,7 +54,7 @@ export function PrenominaManager({ initialData, periodo, areas }: { initialData:
       eyebrow='Movimientos de nómina'
       titulo='Prenómina'
       descripcion={`Periodo ${periodo.nombre} · ${fecha(periodo.fechaInicio)} a ${fecha(periodo.fechaFin)} · Estado ${periodo.estado.toLowerCase()}`}
-      demo
+      demo={demo}
       acciones={
         <Boton variante='primario' icono={HiOutlineCalculator} disabled={generando} onClick={generar}>
           {generando ? "Generando…" : "Generar prenómina"}

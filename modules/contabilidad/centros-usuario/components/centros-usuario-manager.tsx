@@ -4,11 +4,11 @@ import { Pagina, Tarjeta, col, type Registro } from "@/components/perseo";
 import { CatalogoRemoto } from "@/modules/shared";
 
 /** Centros contables que puede afectar cada usuario y centros de costo inactivos. */
-export function CentrosUsuarioManager({ datos }: { datos: Record<"centros-usuario" | "centros" | "subcentros", Registro[]> }) {
+export function CentrosUsuarioManager({ datos, demo = true }: { datos: Record<"centros-usuario" | "centros" | "subcentros", Registro[]>; demo?: boolean }) {
   const centros = datos.centros.map((c) => ({ valor: String(c.codigo), texto: `${c.codigo} · ${c.nombre}` }));
   const subcentros = [...new Set(datos.subcentros.map((s) => String(s.nombre)))];
   return (
-    <Pagina eyebrow='Contabilidad' titulo='Centros contables por usuario' descripcion='Un usuario sólo registra novedades y consulta información de los centros que tiene asignados.' demo>
+    <Pagina eyebrow='Contabilidad' titulo='Centros contables por usuario' descripcion='Un usuario sólo registra novedades y consulta información de los centros que tiene asignados.' demo={demo}>
       <div className='grid gap-4 xl:grid-cols-2'>
         <Tarjeta titulo='Asignación por usuario'>
           <CatalogoRemoto

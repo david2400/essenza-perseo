@@ -6,10 +6,10 @@ import { guardarParametrosNominaServerAction } from "@/app/[locale]/(protected)/
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IParametroNomina, IParametrosAnio } from "../models/parametros.interface";
 
-const GRUPOS: IParametroNomina["grupo"][] = ["Salarios", "Seguridad social", "Parafiscales", "Jornada y recargos", "Prestaciones"];
+const GRUPOS: IParametroNomina["grupo"][] = ["Salarios", "Seguridad social", "Parafiscales", "Jornada y recargos", "Prestaciones", "Retención", "Indemnizaciones"];
 
 /** Parámetros generales de nómina por año. Sólo el año vigente es editable. */
-export function ParametrosManager({ initialData }: { initialData: IParametrosAnio[] }) {
+export function ParametrosManager({ demo = true, initialData }: { demo?: boolean; initialData: IParametrosAnio[] }) {
   const [anios, setAnios] = React.useState(initialData);
   const [anio, setAnio] = React.useState(String(initialData.find((a) => a.vigente)?.anio ?? initialData[0]?.anio));
   const actual = anios.find((a) => String(a.anio) === anio)!;
@@ -27,7 +27,7 @@ export function ParametrosManager({ initialData }: { initialData: IParametrosAni
       eyebrow='Configuración'
       titulo='Parámetros generales de nómina'
       descripcion='Valores legales y de la empresa que usa la liquidación de nómina en cada año.'
-      demo
+      demo={demo}
       acciones={
         <>
           <Pestanas variante='segmentos' valor={anio} alCambiar={setAnio} items={anios.map((a) => ({ valor: String(a.anio), texto: String(a.anio) }))}>
@@ -40,13 +40,13 @@ export function ParametrosManager({ initialData }: { initialData: IParametrosAni
         </>
       }>
       <div className='grid gap-4 lg:grid-cols-2'>
-        {GRUPOS.map((g) => (
+        {GRUPOS.filter((g) => borrador.some((p) => p.grupo === g)).map((g) => (
           <Tarjeta key={g} titulo={g}>
             <Formulario columnas={2}>
               {borrador
                 .filter((p) => p.grupo === g)
                 .map((p) => (
-                  <Campo key={p.id} etiqueta={p.nombre} ayuda={p.unidad === "$" ? "Pesos" : p.unidad}>
+                  <Campo key={p.id} etiqueta={p.nombre} ayuda={p.descripcion ?? (p.unidad === "$" ? "Pesos" : p.unidad)}>
                     <Entrada
                       type='number'
                       step='any'

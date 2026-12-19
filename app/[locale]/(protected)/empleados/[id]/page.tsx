@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { getHojaVida, type IHojaVida } from "@/server/domains/gestion-humana/empleados";
 import { getContratosEmpleado, type IContrato } from "@/server/domains/gestion-humana/contratos";
@@ -23,5 +24,5 @@ export default async function HojaVidaPage({ params, searchParams }: { params: P
     unstable_rethrow(e);
     return <ErrorCarga recurso="la hoja de vida" detalle={(e as Error).message} />;
   }
-  return <HojaVida hojaVida={hojaVida} contratos={contratos} catalogos={catalogos} tab={tab} />;
+  return <HojaVida demo={modoDemo()} hojaVida={hojaVida} contratos={contratos} catalogos={catalogos} tab={tab} />;
 }

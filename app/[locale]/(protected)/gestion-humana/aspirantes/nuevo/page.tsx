@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getCatalogos, type ICatalogos } from "@/server/domains/catalogos";
@@ -16,5 +17,5 @@ export default async function NuevoAspirantePage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los catálogos" detalle={(e as Error).message} />;
   }
-  return <FormAspirante catalogos={catalogos} />;
+  return <FormAspirante demo={modoDemo()} catalogos={catalogos} />;
 }

@@ -2,10 +2,12 @@
 
 export interface IParametroNomina {
   id: string;
-  grupo: "Salarios" | "Seguridad social" | "Parafiscales" | "Jornada y recargos" | "Prestaciones";
+  grupo: "Salarios" | "Seguridad social" | "Parafiscales" | "Jornada y recargos" | "Prestaciones" | "Retención" | "Indemnizaciones";
   nombre: string;
   valor: number;
-  unidad: "$" | "%" | "horas" | "días";
+  unidad: "$" | "%" | "horas" | "días" | "factor" | "UVT" | "sí/no";
+  /** Descripción del parámetro en perseo_java (fuente legal). */
+  descripcion?: string;
 }
 export interface IParametrosAnio {
   anio: number;

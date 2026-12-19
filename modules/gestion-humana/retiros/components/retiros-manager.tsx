@@ -10,7 +10,7 @@ import type { IContrato } from "../../contratos/models/contrato.interface";
 import { RetiroDialogo } from "../../contratos/components/retiro-dialogo";
 
 /** Retiros: historial y acción de retirar desde un buscador de empleados activos. */
-export function RetirosManager({ contratos, empleados, catalogos }: { contratos: IContrato[]; empleados: IEmpleado[]; catalogos: ICatalogos }) {
+export function RetirosManager({ demo = true, contratos, empleados, catalogos }: { demo?: boolean; contratos: IContrato[]; empleados: IEmpleado[]; catalogos: ICatalogos }) {
   const router = useRouter();
   const CONTRATOS = contratos;
   const empleadoPorId = (id: number) => empleados.find((e) => e.id === id);
@@ -22,7 +22,7 @@ export function RetirosManager({ contratos, empleados, catalogos }: { contratos:
   const emp = activo ? empleadoPorId(activo.empleadoId) : undefined;
 
   return (
-    <Pagina eyebrow='Gestión humana' titulo='Retiros' descripcion='Retiro de empleados. No se permite retirar si hay nómina aprobada desde el inicio del contrato activo.' demo>
+    <Pagina eyebrow='Gestión humana' titulo='Retiros' descripcion='Retiro de empleados. No se permite retirar si hay nómina aprobada desde el inicio del contrato activo.' demo={demo}>
       <Tarjeta titulo='Retirar un empleado' descripcion='Seleccione el empleado con contrato activo.'>
         <div className='flex flex-wrap items-end gap-3'>
           <label className='flex min-w-72 flex-1 flex-col gap-1.5 text-xs font-medium text-foreground'>

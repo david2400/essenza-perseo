@@ -3,9 +3,11 @@ import "server-only";
 import { ACTIVOS, CENTROS } from "@/server/demo/base";
 import { NOVEDADES } from "@/server/demo/nomina";
 import { ServerApiError } from "@/server/lib/types";
+import { modoDemo } from "@/server/lib/fuente-datos";
+import { prenominaPerseo } from "./perseo";
 import type { IDetalleNomina, IPrenominaFila } from "./types";
 
-/** Prenómina: precálculo del periodo por empleado (perseo_java /api/payroll/pre-payroll). */
+/** Prenómina del periodo en curso. PERSEO_DEMO=true: datos de ejemplo; si no, perseo.ts (settlements y runs). */
 const SALUD = 0.04;
 const PENSION = 0.04;
 let generada = true;
@@ -24,9 +26,11 @@ function filas(): IPrenominaFila[] {
 
 export const prenominaRepository = {
   async filas(): Promise<IPrenominaFila[]> {
+    if (!modoDemo()) return prenominaPerseo.filas();
     return generada ? filas() : [];
   },
   async detalle(empleadoId: number): Promise<IDetalleNomina[]> {
+    if (!modoDemo()) return prenominaPerseo.detalle(empleadoId);
     const e = ACTIVOS.find((x) => x.id === empleadoId);
     if (!e) throw new ServerApiError({ message: "El empleado no está en la prenómina.", status: 404 });
     const cc = e.centro.split(" · ")[0] ?? CENTROS[0].codigo;
@@ -45,6 +49,7 @@ export const prenominaRepository = {
     ];
   },
   async generar(): Promise<IPrenominaFila[]> {
+    if (!modoDemo()) return prenominaPerseo.generar();
     generada = true;
     return filas();
   },

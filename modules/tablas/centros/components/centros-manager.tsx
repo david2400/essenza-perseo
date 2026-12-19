@@ -5,11 +5,11 @@ import { Pagina, Selector, Tarjeta, col, type Registro } from "@/components/pers
 import { CatalogoRemoto } from "@/modules/shared";
 
 /** Centros de operación y sus subcentros de costo. */
-export function CentrosManager({ datos }: { datos: Record<"centros" | "subcentros" | "unidades", Registro[]> }) {
+export function CentrosManager({ datos, demo = true }: { datos: Record<"centros" | "subcentros" | "unidades", Registro[]>; demo?: boolean }) {
   const [centro, setCentro] = React.useState(String(datos.centros[0]?.codigo ?? ""));
   const sel = datos.centros.find((c) => c.codigo === centro);
   return (
-    <Pagina eyebrow='Tablas' titulo='Centros de operación y costo' demo>
+    <Pagina eyebrow='Tablas' titulo='Centros de operación y costo' demo={demo}>
       <div className='grid gap-4 xl:grid-cols-[1fr_26rem]'>
         <Tarjeta titulo='Centros de operación'>
           <CatalogoRemoto
@@ -18,14 +18,16 @@ export function CentrosManager({ datos }: { datos: Record<"centros" | "subcentro
             idCampo='codigo'
             filas={datos.centros}
             columnasForm={2}
-            columnas={[col.codigo("codigo", "Código"), col.texto("nombre", "Nombre"), col.texto("unidad", "Unidad"), col.codigo("cuenta", "Cuenta contable"), col.texto("parafiscal", "Parafiscal"), col.texto("division", "División")]}
+            columnas={[col.codigo("codigo", "Código"), col.texto("nombre", "Nombre"), col.texto("unidad", "Unidad"), col.codigo("cuenta", "Cuenta contable"), col.texto("parafiscal", "Código parafiscal"), col.texto("division", "División")]}
             campos={[
               { id: "codigo", etiqueta: "Código", requerido: true },
               { id: "nombre", etiqueta: "Nombre", requerido: true },
               { id: "unidad", etiqueta: "Unidad", tipo: "select", opciones: datos.unidades.map((u) => String(u.nombre)) },
               { id: "cuenta", etiqueta: "Cuenta contable" },
-              { id: "parafiscal", etiqueta: "Parafiscal", tipo: "select", opciones: ["Sí", "No"] },
+              { id: "parafiscal", etiqueta: "Código parafiscal" },
+              { id: "digito", etiqueta: "Dígito contable" },
               { id: "division", etiqueta: "División" },
+              { id: "prefijo", etiqueta: "Prefijo de gasto" },
             ]}
           />
         </Tarjeta>

@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getAspirantes, type IAspirante } from "@/server/domains/gestion-humana/aspirantes";
@@ -18,5 +19,5 @@ export default async function AspirantesPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los aspirantes" detalle={(e as Error).message} />;
   }
-  return <AspirantesManager initialData={aspirantes} catalogos={catalogos} />;
+  return <AspirantesManager demo={modoDemo()} initialData={aspirantes} catalogos={catalogos} />;
 }

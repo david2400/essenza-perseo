@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
-import { getRegistrosVarios, type Registro } from "@/server/domains/tablas/registros";
+import { getRegistrosVarios, registrosEsDemo, type Registro } from "@/server/domains/tablas/registros";
 import { JornadasManager } from "@/modules/organizacion/jornadas";
 
 export const metadata: Metadata = { title: "Jornadas" };
@@ -16,5 +16,5 @@ export default async function JornadasPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="las jornadas" detalle={(e as Error).message} />;
   }
-  return <JornadasManager datos={datos} />;
+  return <JornadasManager datos={datos} demo={registrosEsDemo(["jornadas"])} />;
 }
