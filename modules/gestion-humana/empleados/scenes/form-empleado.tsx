@@ -75,7 +75,7 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
           jornada: empleado.jornada,
           centro: empleado.centro.slice(0, 3),
           subcentro: empleado.subcentro,
-          puc: "510506 · Sueldos",
+          puc: catalogos.planesCuenta[0]?.valor ?? "",
           eps: empleado.eps,
           afp: empleado.afp,
           cesantias: empleado.cesantias,
@@ -307,7 +307,7 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                         />
                       </Campo>
                       <Campo etiqueta='Plan de cuentas (PUC) que aplica' requerido error={err("puc")}>
-                        <Selector value={v("puc")} onChange={set("puc")} opciones={["510506 · Sueldos", "520506 · Sueldos ventas", "720506 · Sueldos costo"]} vacio='Seleccione…' />
+                        <Selector value={v("puc")} onChange={set("puc")} opciones={catalogos.planesCuenta} vacio='Seleccione…' />
                       </Campo>
                       <Campo etiqueta='Motivo de contratación'>
                         <Selector value={v("motivo")} onChange={set("motivo")} opciones={["Vacante nueva", "Reemplazo por retiro", "Reemplazo por licencia"]} vacio='Seleccione…' />

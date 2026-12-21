@@ -27,4 +27,6 @@ export interface ICatalogos {
   motivosRetiro: string[];
   /** Centros de trabajo ARL (CentroTrabajoId del PHP). */
   centrosTrabajo: string[];
+  /** Planes de cuentas que aplican (PucAfecta del PHP): valor = código, texto = nombre. */
+  planesCuenta: { valor: string; texto: string }[];
 }

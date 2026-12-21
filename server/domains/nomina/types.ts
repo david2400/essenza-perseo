@@ -154,30 +154,129 @@ export interface ISimulacion {
   dias: number;
 }
 
-export interface ICuotaCredito {
-  nro: number;
-  tipo: "Cuota" | "Abono";
-  fecha: string;
-  cuota: number;
-  interes: number;
-  total: number;
-  saldo: number;
-  estado: "Pagada" | "Pendiente";
+/** Crédito de estudio (CreditoEstudio del PHP). Modalidad S salario, P prima, M mixto; cuota F fija o V variable. */
+export type ModalidadCredito = "S" | "P" | "M";
+export type TipoCuotaCredito = "F" | "V";
+/** Beneficiario: H hijo, C cónyuge, F funcionario. */
+export type BeneficiarioCredito = "H" | "C" | "F";
+
+export interface ITipoCreditoEstudio {
+  codigo: string;
+  descripcion: string;
 }
-export interface ICreditoEstudio {
-  id: number;
+
+export interface ICreditoActivo {
+  creditoId: number;
+  tipo: string;
+  beneficiario: string;
+  modalidad: string;
+  cuotasSalario: number | null;
+  saldo: number;
+  cuotasPrima: number | null;
+  fechaSolicitud: string;
+  tipoCuota: string;
+  prima1: number;
+  prima2: number;
+  descontadoNomina: number;
+  abonosTesoreria: number;
+  cuotasSalarioPagadas: number;
+  ultimoPago: string;
+  cancelable: boolean;
+}
+
+/** Estado del empleado para créditos (getDatosEmpleado): contrato, capacidad de pago y créditos vigentes. */
+export interface IEstadoCreditoEmpleado {
   empleadoId: number;
   cedula: string;
   nombre: string;
-  programa: string;
+  tipoContrato: string;
+  jornada: string;
+  inicioContrato: string;
+  finContrato: string;
+  salario: number;
+  capacidadPago: number;
+  salarioMinimo: number;
+  frecuenciaPago: number;
+  ultimaNomina: string;
+  proximaNomina: string;
+  creditos: ICreditoActivo[];
+}
+
+export interface ICuotaManual {
+  clase: "Salario" | "Prima";
+  fecha: string;
   valor: number;
-  tasa: number;
-  plazo: number;
-  fechaInicio: string;
-  frecuencia: "Quincenal" | "Mensual";
+}
+
+export interface IParametrosPlanCredito {
+  modalidad: ModalidadCredito;
+  valor: number;
+  cuotasSalario: number;
+  cuotasPrima: number;
+  prima1: number;
+  prima2: number;
+  tipoCuota: TipoCuotaCredito;
+  cuotasManuales: ICuotaManual[];
+}
+
+export interface ICuotaPlan {
+  numero: number;
+  clase: string;
+  fecha: string;
+  valor: number;
+  interes: number;
   saldo: number;
-  estado: "Vigente" | "Pagado";
-  cuotas: ICuotaCredito[];
+}
+
+export interface IPlanCredito {
+  ultimaNomina: string;
+  proximaNomina: string;
+  valor: number;
+  abonoCapital: number;
+  abonoInteres: number;
+  cuotas: ICuotaPlan[];
+}
+
+export interface INuevoCreditoEstudio {
+  empleadoId: number;
+  tipo: string;
+  beneficiario: BeneficiarioCredito;
+  fechaSolicitud: string;
+  plan: IParametrosPlanCredito;
+}
+
+export interface IAbonoCredito {
+  valor: number;
+  fecha: string;
+  observacion: string;
+  comprobante: number | null;
+  modalidad: ModalidadCredito;
+  cuotasSalario: number;
+  tipoCuota: TipoCuotaCredito;
+  cuotasManuales: ICuotaManual[];
+}
+
+export interface IResultadoCredito {
+  creditoId: number;
+  plan: IPlanCredito | null;
+  novedades: number;
+  mensaje: string;
+}
+
+export interface IDetalleCreditoEstudio {
+  creditoId: number;
+  empleadoId: number;
+  tipo: string;
+  beneficiario: string;
+  modalidad: string;
+  valor: number;
+  cuotasSalario: number | null;
+  cuotasPrima: number | null;
+  fechaSolicitud: string;
+  estado: string;
+  cuotas: { novedadId: number; concepto: number | null; aplicaEn: string; fecha: string; valor: number; saldo: number; estado: string }[];
+  abonos: { fecha: string; valor: number; interes: number; total: number }[];
+  saldoPendiente: number;
 }
 
 export interface IIncapacidad {
@@ -199,20 +298,82 @@ export interface IIncapacidad {
   estado: "Radicada" | "Por radicar" | "Pagada" | "Negada";
 }
 
-export interface IRetroactivoFila {
+/** Retroactivo (Retroactivo_controller del PHP): ajuste de salario y novedades por la diferencia pagada. */
+export type BaseSalarioRetro = "SF" | "SH" | "SHE";
+export type CondicionRetro = "<" | ">" | "=" | "between";
+/** % porcentaje, VL aumento fijo, VA nuevo salario (NS en el PHP). */
+export type TipoAumentoRetro = "%" | "VL" | "VA";
+
+export interface IConceptoRetro {
+  conceptoId: number;
+  codigo: number | null;
+  nombre: string;
+}
+
+export interface IEquivalenciaRetro {
+  conceptoId: number;
+  concepto: string;
+  equivalenteId: number;
+  equivalente: string;
+}
+
+export interface ISolicitudRetro {
+  unidades: number[];
+  empleados: number[];
+  accion: "I" | "E";
+  basesSalario: BaseSalarioRetro[];
+  condicion: CondicionRetro;
+  base1: number;
+  base2: number | null;
+  tipoAumento: TipoAumentoRetro;
+  valorAumento: number;
+  mesDesde: number;
+  mesHasta: number;
+  periodoDesde: 1 | 2;
+  fechaCambio: string;
+  cambioAnio: boolean;
+}
+
+export interface IConceptoEmpleadoRetro {
+  conceptoId: number;
+  codigo: number | null;
+  nombre: string;
+  pagado: number;
+  ajuste: number;
+  horas: number;
+  equivalenteId: number | null;
+}
+
+export interface IEmpleadoRetro {
   empleadoId: number;
   cedula: string;
   nombre: string;
-  cargo: string;
-  salarioAnterior: number;
+  baseSalario: string;
+  baseActual: number;
   salarioNuevo: number;
-  meses: number;
-  retroactivo: number;
+  factor: number;
+  total: number;
+  conceptos: IConceptoEmpleadoRetro[];
 }
-export interface IRetroactivoForm {
-  tipo: "porcentaje" | "valor";
-  valor: number;
-  desde: string;
-  unidad?: string;
-  tipoContrato?: string;
+
+export interface IResumenConceptoRetro {
+  conceptoId: number;
+  nombre: string;
+  ajuste: number;
+  equivalenteId: number | null;
+  equivalente: string | null;
+}
+
+export interface ISimulacionRetro {
+  empleados: number;
+  lineas: IEmpleadoRetro[];
+  resumen: IResumenConceptoRetro[];
+  equivalenciasCompletas: boolean;
+  omitidos: number[];
+}
+
+export interface IResultadoRetro {
+  mensaje: string;
+  cambiosSalario: { empleadoId: number; salarioAnterior: number; salarioNuevo: number; horaAnterior: number; horaNueva: number }[];
+  novedades: { empleadoId: number; novedadId: number; conceptoId: number; fecha: string; valor: number }[];
 }

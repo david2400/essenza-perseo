@@ -347,6 +347,61 @@ const ESPECIALES: Partial<Record<TipoRegistro, Especial>> = {
   },
 };
 
+/** Catálogo de solo lectura en perseo_java (artículos, tipos de artículo y proveedores de dotación). */
+const soloLectura = (ruta: string, aRegistro: (d: Dto) => Registro): Especial => ({
+  async list() {
+    return (await perseoFetch.get<Dto[]>(ruta)).map(aRegistro);
+  },
+  async guardar() {
+    throw new ServerApiError({ message: "perseo_java aún no permite modificar este catálogo.", status: 409 });
+  },
+  async cambiarEstado() {
+    throw new ServerApiError({ message: "perseo_java aún no permite activar o inactivar este catálogo.", status: 409 });
+  },
+});
+const UNIF = "/payroll/uniforms";
+ESPECIALES.articulos = soloLectura(`${UNIF}/articles`, (d) => ({ id: d.id as number, nombre: txt(d.name), tipo: txt(d.article_type), valor: Number(d.unit_value ?? 0), referencia: txt(d.reference), estado: "A" }));
+ESPECIALES["tipos-articulo"] = soloLectura(`${UNIF}/article-types`, (d) => ({ id: d.id as number, nombre: txt(d.name), estado: "A" }));
+ESPECIALES.proveedores = soloLectura(`${UNIF}/suppliers`, (d) => ({ id: d.id as number, nombre: txt(d.name), nit: txt(d.tax_id), estado: "A" }));
+/** Tipos de dotación: POST/PUT {name}; solo se pueden inactivar (POST /{id}/inactivate). */
+ESPECIALES["tipos-dotacion"] = {
+  async list() {
+    return (await perseoFetch.get<Dto[]>(`${UNIF}/types`)).map((d) => ({ id: d.id as number, nombre: txt(d.name), estado: d.active === false ? "I" : "A" }));
+  },
+  async guardar(r, nuevo) {
+    const d = nuevo ? await perseoFetch.post<Dto>(`${UNIF}/types`, { name: r.nombre }) : await perseoFetch.put<Dto>(`${UNIF}/types/${r.id}`, { name: r.nombre });
+    return { id: d.id as number, nombre: txt(d.name), estado: d.active === false ? "I" : "A" };
+  },
+  async cambiarEstado(id, estado) {
+    if (estado === "A") throw new ServerApiError({ message: "perseo_java no permite reactivar tipos de dotación.", status: 409 });
+    await perseoFetch.post(`${UNIF}/types/${id}/inactivate`);
+  },
+};
+/** Dotaciones (paquetes): los artículos del paquete se conservan al editar el nombre o el tipo. */
+ESPECIALES.dotaciones = {
+  async list() {
+    const paquetes = await perseoFetch.get<Dto[]>(`${UNIF}/packages`);
+    return Promise.all(
+      paquetes.map(async (p) => {
+        const det = await perseoFetch.get<Dto>(`${UNIF}/packages/${p.id}`);
+        return { id: p.id as number, codigo: txt(p.id), tipo: txt(p.type_name), nombre: txt(p.name), valor: Number(det.total ?? 0), articulos: ((det.items ?? []) as Dto[]).length, estado: "A" };
+      }),
+    );
+  },
+  async guardar(r, nuevo) {
+    if (nuevo) throw new ServerApiError({ message: "Para crear una dotación en perseo_java se deben indicar sus artículos; esta pantalla aún no los captura.", status: 409 });
+    const det = await perseoFetch.get<Dto>(`${UNIF}/packages/${r.id}`);
+    const tipo = (await perseoFetch.get<Dto[]>(`${UNIF}/types`)).find((t) => txt(t.name) === txt(r.tipo));
+    const items = ((det.items ?? []) as Dto[]).map((i) => ({ article_id: i.article_id, quantity: i.quantity }));
+    const d = await perseoFetch.put<Dto>(`${UNIF}/packages/${r.id}`, { type_id: tipo?.id ?? (det.uniform_package as Dto).type_id, name: r.nombre, items });
+    const pq = d.uniform_package as Dto;
+    return { id: pq.id as number, codigo: txt(pq.id), tipo: txt(pq.type_name), nombre: txt(pq.name), valor: Number(d.total ?? 0), articulos: ((d.items ?? []) as Dto[]).length, estado: "A" };
+  },
+  async cambiarEstado() {
+    throw new ServerApiError({ message: "perseo_java aún no permite inactivar dotaciones.", status: 409 });
+  },
+};
+
 export const tieneEndpoint = (tipo: TipoRegistro) => tipo in ADAPTADORES || tipo in ESPECIALES;
 
 export const registroPerseo = {

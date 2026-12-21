@@ -12,7 +12,7 @@ const LIQ: IPagoTesoreria["liquidacion"][] = ["Nómina", "Prima", "Vacaciones", 
 const VACIO: IPagoTesoreriaForm = { empleadoId: 0, anio: 2026, mes: 12, periodo: "Q2", liquidacion: "Nómina", valorTesoreria: 0, valorAjuste: 0, observacion: "" };
 
 /** Pagos a funcionarios que se giran por tesorería (no por la transferencia de nómina). */
-export function PagosTesoreriaManager({ initialData, empleados }: { initialData: IPagoTesoreria[]; empleados: IEmpleado[] }) {
+export function PagosTesoreriaManager({ demo = true, initialData, empleados }: { demo?: boolean; initialData: IPagoTesoreria[]; empleados: IEmpleado[] }) {
   const [pagos, setPagos] = React.useState(initialData);
   const panel = usePanel<IPagoTesoreria>();
   const [f, setF] = React.useState<IPagoTesoreriaForm>(VACIO);
@@ -51,7 +51,7 @@ export function PagosTesoreriaManager({ initialData, empleados }: { initialData:
       eyebrow='Tesorería'
       titulo='Pagos por tesorería'
       descripcion='Valores que se pagan directamente por tesorería y se descuentan del plano de transferencias.'
-      demo
+      demo={demo}
       acciones={
         <Boton variante='primario' icono={HiOutlinePlus} onClick={() => abrir(null)}>
           Registrar pago

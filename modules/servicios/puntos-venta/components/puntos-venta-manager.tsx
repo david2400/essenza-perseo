@@ -17,7 +17,7 @@ const hora = (iso: string | null) => (iso ? `${fecha(iso.slice(0, 10))} ${iso.sl
 const VACIO: IPuntoVentaForm = { nombre: "", caja: "", ip: "", usuario: "", clave: "" };
 
 /** Puntos de venta de Comfenalco Quindío y créditos a funcionarios pendientes de registrar en novedades. */
-export function PuntosVentaManager({ puntos: p0, creditos: c0, rango: r0 }: { puntos: IPuntoVenta[]; creditos: ICreditoPuntoVenta[]; rango: { desde: string; hasta: string } }) {
+export function PuntosVentaManager({ demo = true, puntos: p0, creditos: c0, rango: r0 }: { demo?: boolean; puntos: IPuntoVenta[]; creditos: ICreditoPuntoVenta[]; rango: { desde: string; hasta: string } }) {
   const [puntos, setPuntos] = React.useState(p0);
   const [creditos, setCreditos] = React.useState(c0);
   const [rango, setRango] = React.useState(r0);
@@ -79,7 +79,7 @@ export function PuntosVentaManager({ puntos: p0, creditos: c0, rango: r0 }: { pu
       eyebrow='Bienestar'
       titulo='Puntos de venta'
       descripcion='Cajas de los puntos de venta de Comfenalco Quindío y créditos a funcionarios que se descuentan por nómina.'
-      demo
+      demo={demo}
       acciones={
         <Boton variante='primario' icono={HiOutlinePlus} onClick={() => { setF(VACIO); panel.abrir(null); }}>
           Crear punto de venta

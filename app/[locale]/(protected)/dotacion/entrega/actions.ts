@@ -1,24 +1,34 @@
 "use server";
 
-import { generarEntregasAction, entregarDotacionAction, contabilizacionDotacionAction, contabilizarDotacionAction, pasarDotacionASiesaAction } from "@/server/domains/dotacion/entrega";
-import type { IContabilizacionDotacion, IEntregaDotacion } from "@/server/domains/dotacion/entrega";
+import {
+  buscarInscritosDotacionAction,
+  pendientesDotacionAction,
+  entregarDotacionAction,
+  itemsEntregaDotacionAction,
+  asientosDotacionAction,
+  contabilizarDotacionAction,
+  enviarDotacionSiesaAction,
+} from "@/server/domains/dotacion/entrega";
+import type { ILineaEntregaDotacion } from "@/server/domains/dotacion/entrega";
 
-export async function generarEntregasServerAction(dotacion: string, cantidad: number) {
-  return generarEntregasAction(dotacion, cantidad);
+export async function buscarInscritosDotacionServerAction(documento: string) {
+  return buscarInscritosDotacionAction(documento);
 }
-
-export async function entregarDotacionServerAction(id: number, cantidad: number, fecha: string) {
-  return entregarDotacionAction(id, cantidad, fecha);
+export async function pendientesDotacionServerAction(paqueteId: number, empleadoId: number) {
+  return pendientesDotacionAction(paqueteId, empleadoId);
 }
-
-export async function contabilizacionDotacionServerAction(anio: number, mes: number) {
-  return contabilizacionDotacionAction(anio, mes);
+export async function entregarDotacionServerAction(paqueteId: number, empleadoId: number, lineas: ILineaEntregaDotacion[]) {
+  return entregarDotacionAction(paqueteId, empleadoId, lineas);
 }
-
-export async function contabilizarDotacionServerAction(anio: number, mes: number) {
-  return contabilizarDotacionAction(anio, mes);
+export async function itemsEntregaDotacionServerAction(entregaId: number) {
+  return itemsEntregaDotacionAction(entregaId);
 }
-
-export async function pasarDotacionASiesaServerAction(anio: number, mes: number) {
-  return pasarDotacionASiesaAction(anio, mes);
+export async function asientosDotacionServerAction(mes: number | null) {
+  return asientosDotacionAction(mes);
+}
+export async function contabilizarDotacionServerAction() {
+  return contabilizarDotacionAction();
+}
+export async function enviarDotacionSiesaServerAction() {
+  return enviarDotacionSiesaAction();
 }

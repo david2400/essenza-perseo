@@ -1,100 +1,200 @@
 "use client";
 
 import * as React from "react";
-import { Boton, Campo, Datos, Entrada, Formulario, Pagina, Persona, Pill, Selector, Tabla, Tarjeta, cop, fecha, type Columna, type Tono } from "@/components/perseo";
-import type { IEmpleado } from "@/server/domains/gestion-humana/empleados/types";
-import { registrarAnticipoServerAction, saldoCesantiasServerAction } from "@/app/[locale]/(protected)/prestaciones/anticipos/actions";
+import { HiOutlineBanknotes, HiOutlineCheck, HiOutlineTrash, HiOutlineWallet } from "react-icons/hi2";
+import { AreaTexto, Aviso, Boton, BotonIcono, Campo, Confirmar, Datos, Entrada, GrillaKpi, Kpi, Pagina, Selector, Tabla, Tarjeta, cop, fecha, notificar, type Columna } from "@/components/perseo";
+import { anularAnticipoServerAction, cesantiasEmpleadoServerAction, registrarAnticipoServerAction } from "@/app/[locale]/(protected)/prestaciones/anticipos/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
-import { SelectorEmpleado } from "@/modules/nomina/shared";
-import type { IAnticipo, ISaldoCesantias } from "../models/prestacion.interface";
+import type { IAnticipoCesantias, ICotizacionAnticipo, IEmpleadoAnticipo, IMotivoAnticipo } from "../models/prestacion.interface";
 
-const TONO: Record<IAnticipo["estado"], Tono> = { Solicitado: "advertencia", Aprobado: "info", Pagado: "exito" };
+const etiqueta = (e: IEmpleadoAnticipo) => `${e.cedula} · ${e.nombre}`;
 
-/** Anticipos de cesantías: saldos del funcionario, solicitud y histórico. */
-export function AnticiposManager({ initialData, empleados }: { initialData: IAnticipo[]; empleados: IEmpleado[] }) {
-  const [filas, setFilas] = React.useState(initialData);
-  const [empleadoId, setEmpleadoId] = React.useState("");
-  const [saldo, setSaldo] = React.useState<ISaldoCesantias | null>(null);
-  const formRef = React.useRef<HTMLFormElement>(null);
+/**
+ * Intereses a pagar del PHP (keyup de #cesantias): valor × (días × 12 / 360) / 100; si retira todo lo disponible
+ * se suman los intereses anteriores; si los intereses del periodo no son positivos se toman esos.
+ */
+export function interesesAnticipo(valor: number, q: ICotizacionAnticipo) {
+  let interes = (valor * ((q.dias * 12) / 360)) / 100;
+  if (valor === q.cesantiasDisponible) interes += Math.max(0, q.interesesDisponible - q.interesesPeriodo);
+  if (q.interesesPeriodo <= 0) interes = q.interesesPeriodo;
+  return Math.round(interes);
+}
 
-  const elegir = async (id: string) => {
-    setEmpleadoId(id);
-    setSaldo(null);
-    if (id) setSaldo(await ejecutarAccion(() => saldoCesantiasServerAction(Number(id))));
-  };
-  const registrar = async (ev: React.FormEvent<HTMLFormElement>) => {
-    ev.preventDefault();
-    const f = new FormData(ev.currentTarget);
-    const v = (k: string) => String(f.get(k) ?? "");
-    const r = await ejecutarAccion(
-      () => registrarAnticipoServerAction({ empleadoId: Number(empleadoId), fechaSolicitud: v("fechaSolicitud"), fechaPago: v("fechaPago"), motivo: v("motivo"), valor: Number(v("valor")), intereses: Number(v("intereses") || 0) }),
-      "Anticipo registrado.",
-    );
-    if (r) {
-      setFilas((fs) => [r, ...fs]);
-      formRef.current?.reset();
-      void elegir(empleadoId);
+/** Anticipos de cesantías (CesantiasYPrimas::anticiposCesantias del PHP). */
+export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: boolean; motivos: IMotivoAnticipo[]; empleados: IEmpleadoAnticipo[] }) {
+  const [texto, setTexto] = React.useState("");
+  const [empleado, setEmpleado] = React.useState<IEmpleadoAnticipo | null>(null);
+  const [datos, setDatos] = React.useState<{ cotizacion: ICotizacionAnticipo; anticipos: IAnticipoCesantias[] } | null>(null);
+  const [cargando, setCargando] = React.useState(false);
+  const [anular, setAnular] = React.useState<IAnticipoCesantias | null>(null);
+  const [form, setForm] = React.useState({ fechaSolicitud: "", fechaPago: "", motivoId: "", valor: "", observacion: "", memorando: "" });
+  const [ocupado, setOcupado] = React.useState(false);
+
+  const cargar = React.useCallback(async (e: IEmpleadoAnticipo | null) => {
+    setDatos(null);
+    if (!e) return;
+    setCargando(true);
+    setDatos(await ejecutarAccion(() => cesantiasEmpleadoServerAction(e.id)));
+    setCargando(false);
+  }, []);
+
+  const elegir = (v: string) => {
+    setTexto(v);
+    const e = empleados.find((x) => etiqueta(x) === v || x.cedula === v.trim()) ?? null;
+    if (e?.id !== empleado?.id) {
+      setEmpleado(e);
+      void cargar(e);
     }
   };
 
-  const columnas: Columna<IAnticipo>[] = [
-    { id: "n", titulo: "Funcionario", valor: (a) => `${a.nombre} ${a.cedula}`, celda: (a) => <Persona nombre={a.nombre} detalle={`CC ${a.cedula}`} /> },
-    { id: "s", titulo: "Solicitud", valor: (a) => a.fechaSolicitud, celda: (a) => fecha(a.fechaSolicitud) },
-    { id: "p", titulo: "Pago", valor: (a) => a.fechaPago, celda: (a) => fecha(a.fechaPago) },
-    { id: "m", titulo: "Motivo", valor: (a) => a.motivo },
-    { id: "v", titulo: "Valor", valor: (a) => a.valor, celda: (a) => cop(a.valor), alinear: "der" },
-    { id: "e", titulo: "Estado", valor: (a) => a.estado, celda: (a) => <Pill tono={TONO[a.estado]}>{a.estado}</Pill> },
+  const q = datos?.cotizacion ?? null;
+  const motivo = motivos.find((m) => String(m.id) === form.motivoId) ?? null;
+  const valor = Number(form.valor || 0);
+  const intereses = q && valor > 0 ? interesesAnticipo(valor, q) : 0;
+  const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const guardar = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!empleado || !q) return;
+    if (!form.fechaSolicitud || !form.fechaPago || !form.motivoId || !form.valor) return notificar("Campo requerido", "error");
+    if (valor > q.cesantiasDisponible) return notificar(`El valor solicitado no puede ser mayor al disponible (${cop(q.cesantiasDisponible)})`, "error");
+    if (motivo?.contrapartida && !form.memorando.trim()) return notificar("Debe tener memorando", "error");
+    setOcupado(true);
+    const r = await ejecutarAccion(
+      () =>
+        registrarAnticipoServerAction(empleado.id, {
+          motivoId: Number(form.motivoId),
+          fechaSolicitud: form.fechaSolicitud,
+          fechaPago: form.fechaPago,
+          cesantias: valor,
+          intereses,
+          observacion: form.observacion.trim(),
+          memorando: motivo?.contrapartida ? form.memorando.trim() : "",
+        }),
+      "Anticipo registrado.",
+    );
+    setOcupado(false);
+    if (r !== null) {
+      setForm({ fechaSolicitud: "", fechaPago: "", motivoId: "", valor: "", observacion: "", memorando: "" });
+      void cargar(empleado);
+    }
+  };
+
+  const confirmarAnulacion = async () => {
+    const a = anular;
+    setAnular(null);
+    if (!a || !empleado) return;
+    const r = await ejecutarAccion(() => anularAnticipoServerAction(empleado.id, a.id), "Anticipo anulado.");
+    if (r) void cargar(empleado);
+  };
+
+  const columnas: Columna<IAnticipoCesantias>[] = [
+    { id: "sol", titulo: "Fecha sol.", valor: (a) => a.fechaSolicitud, celda: (a) => fecha(a.fechaSolicitud) },
+    { id: "desde", titulo: "Desde", valor: (a) => a.desde, celda: (a) => fecha(a.desde) },
+    { id: "hasta", titulo: "Hasta", valor: (a) => a.hasta, celda: (a) => fecha(a.hasta) },
+    { id: "mot", titulo: "Motivo", valor: (a) => motivos.find((m) => m.id === a.motivo)?.nombre ?? a.motivo },
+    { id: "base", titulo: "Salario base", valor: (a) => a.salarioBase, celda: (a) => cop(a.salarioBase), alinear: "der" },
+    { id: "ces", titulo: "Cesantías", valor: (a) => a.cesantias, celda: (a) => cop(a.cesantias), alinear: "der" },
+    { id: "sol2", titulo: "Valor sol.", valor: (a) => a.cesantiasPagadas, celda: (a) => <span className='font-semibold'>{cop(a.cesantiasPagadas)}</span>, alinear: "der" },
+    { id: "int", titulo: "Intereses", valor: (a) => a.interesesPagados, celda: (a) => cop(a.interesesPagados), alinear: "der" },
+    { id: "crea", titulo: "Crea", valor: (a) => a.creadoPor },
+    { id: "acc", titulo: "", alinear: "der", celda: (a) => <BotonIcono icono={HiOutlineTrash} etiqueta='Anular anticipo' tono='peligro' onClick={() => setAnular(a)} /> },
   ];
 
   return (
-    <Pagina eyebrow='Prestaciones sociales' titulo='Anticipos de cesantías' descripcion='Anticipos para vivienda o educación descontados del saldo de cesantías del funcionario.' demo>
-      <SelectorEmpleado empleados={empleados} valor={empleadoId} alCambiar={(v) => void elegir(v)} titulo='Funcionario' />
-      {saldo ? (
-        <div className='grid gap-4 lg:grid-cols-2'>
-          <Tarjeta titulo='Saldos'>
-            <Datos
-              columnas={2}
-              items={[
-                { etiqueta: "Saldo anterior cesantías", valor: cop(saldo.saldoAnteriorCesantias) },
-                { etiqueta: "Saldo anterior intereses", valor: cop(saldo.saldoAnteriorIntereses) },
-                { etiqueta: "Cesantías del periodo", valor: cop(saldo.cesantiasPeriodo) },
-                { etiqueta: "Intereses del periodo", valor: cop(saldo.interesesPeriodo) },
-                { etiqueta: "Anticipos aprobados", valor: cop(saldo.anticipos) },
-                { etiqueta: "Total disponible", valor: <span className='text-lg text-primary'>{cop(saldo.disponible)}</span> },
-              ]}
-            />
-          </Tarjeta>
-          <Tarjeta titulo='Solicitud de anticipo'>
-            <form ref={formRef} onSubmit={registrar}>
-              <Formulario columnas={2}>
-                <Campo etiqueta='Fecha de solicitud' requerido>
-                  <Entrada name='fechaSolicitud' type='date' defaultValue='2026-12-14' required />
-                </Campo>
-                <Campo etiqueta='Fecha de pago' requerido>
-                  <Entrada name='fechaPago' type='date' required />
-                </Campo>
-                <Campo etiqueta='Motivo del anticipo' requerido>
-                  <Selector name='motivo' opciones={["Vivienda", "Educación", "Educación superior de hijos"]} required />
-                </Campo>
-                <Campo etiqueta='Valor del anticipo' requerido ayuda={`Máximo ${cop(saldo.disponible)}`}>
-                  <Entrada name='valor' type='number' min={1} max={saldo.disponible} step={1000} required />
-                </Campo>
-                <Campo etiqueta='Intereses a pagar'>
-                  <Entrada name='intereses' type='number' min={0} step={1000} defaultValue={0} />
-                </Campo>
-              </Formulario>
-              <div className='mt-4 flex justify-end'>
-                <Boton type='submit' variante='primario'>
-                  Registrar anticipo
-                </Boton>
-              </div>
-            </form>
-          </Tarjeta>
-        </div>
-      ) : null}
-      <Tarjeta titulo='Anticipos registrados'>
-        <Tabla columnas={columnas} filas={empleadoId ? filas.filter((a) => String(a.empleadoId) === empleadoId) : filas} clave={(a) => a.id} buscar='Buscar funcionario' exportar='anticipos-cesantias' />
+    <Pagina eyebrow='Prestaciones' titulo='Anticipos de cesantías' descripcion='Liquidación disponible al corte de la última nómina y retiro parcial de cesantías.' demo={demo}>
+      <Tarjeta titulo='Funcionario'>
+        <Entrada list='anticipos-empleados' placeholder='Cédula o nombre' value={texto} onChange={(e) => elegir(e.target.value)} className='max-w-xl' aria-label='Buscar funcionario' />
+        <datalist id='anticipos-empleados'>
+          {empleados.map((e) => (
+            <option key={e.id} value={etiqueta(e)} />
+          ))}
+        </datalist>
+        {cargando ? <p className='mt-3 text-sm text-muted-foreground'>Liquidando cesantías…</p> : null}
       </Tarjeta>
+
+      {!empleado && !cargando ? (
+        <Aviso tono='info' icono={HiOutlineWallet} titulo='Seleccione un funcionario'>
+          Busque por cédula o nombre para ver sus cesantías disponibles y sus anticipos.
+        </Aviso>
+      ) : null}
+
+      {q && datos ? (
+        <>
+          <GrillaKpi columnas={4}>
+            <Kpi etiqueta='Cesantías del periodo' valor={cop(q.cesantiasPeriodo)} icono={HiOutlineBanknotes} />
+            <Kpi etiqueta='Intereses del periodo' valor={cop(q.interesesPeriodo)} />
+            <Kpi etiqueta='Cesantías disponibles' valor={cop(q.cesantiasDisponible)} tono='exito' icono={HiOutlineWallet} />
+            <Kpi etiqueta='Intereses disponibles' valor={cop(q.interesesDisponible)} tono='exito' />
+          </GrillaKpi>
+
+          <div className='grid gap-4 xl:grid-cols-[1fr_26rem]'>
+            <Tarjeta titulo='Anticipos' descripcion={`${datos.anticipos.length} anticipo(s) activos`} sinPadding>
+              <Tabla columnas={columnas} filas={datos.anticipos} clave={(a) => a.id} exportar='anticipos-cesantias' vacio='El funcionario no tiene anticipos.' />
+            </Tarjeta>
+
+            <form onSubmit={guardar}>
+              <Tarjeta titulo='Nuevo anticipo'>
+                <Datos
+                  columnas={2}
+                  items={[
+                    { etiqueta: "Desde", valor: fecha(q.desde) },
+                    { etiqueta: "Hasta", valor: fecha(q.hasta) },
+                    { etiqueta: "Días", valor: q.dias + (q.diasSancion ? ` (${q.diasSancion} de sanción)` : "") },
+                    { etiqueta: "Salario base", valor: cop(q.salarioBase) },
+                  ]}
+                />
+                <div className='mt-4 grid gap-4 sm:grid-cols-2'>
+                  <Campo etiqueta='Fecha de solicitud' requerido htmlFor='an-sol'>
+                    <Entrada id='an-sol' type='date' value={form.fechaSolicitud} onChange={(e) => set("fechaSolicitud", e.target.value)} />
+                  </Campo>
+                  <Campo etiqueta='Fecha de pago' requerido htmlFor='an-pago'>
+                    <Entrada id='an-pago' type='date' value={form.fechaPago} onChange={(e) => set("fechaPago", e.target.value)} />
+                  </Campo>
+                  <Campo etiqueta='Motivo del anticipo' requerido htmlFor='an-mot' className='sm:col-span-2'>
+                    <Selector
+                      id='an-mot'
+                      vacio='Seleccione el motivo'
+                      value={form.motivoId}
+                      onChange={(e) => set("motivoId", e.target.value)}
+                      opciones={motivos.map((m) => ({ valor: String(m.id), texto: m.contrapartida ? `(Contrapartida) ${m.nombre}` : m.nombre }))}
+                    />
+                  </Campo>
+                  <Campo etiqueta='Valor anticipo' requerido htmlFor='an-val' ayuda={`Disponible ${cop(q.cesantiasDisponible)}`}>
+                    <Entrada id='an-val' type='number' min={0} max={q.cesantiasDisponible} value={form.valor} onChange={(e) => set("valor", e.target.value)} />
+                  </Campo>
+                  <Campo etiqueta='Intereses a pagar' htmlFor='an-int'>
+                    <Entrada id='an-int' readOnly value={cop(intereses)} />
+                  </Campo>
+                  <Campo etiqueta='Observación' htmlFor='an-obs' className='sm:col-span-2'>
+                    <AreaTexto id='an-obs' value={form.observacion} onChange={(e) => set("observacion", e.target.value)} />
+                  </Campo>
+                  {motivo?.contrapartida ? (
+                    <Campo etiqueta='Memorando' requerido htmlFor='an-memo' className='sm:col-span-2' ayuda='Obligatorio en los motivos con contrapartida'>
+                      <AreaTexto id='an-memo' rows={6} value={form.memorando} onChange={(e) => set("memorando", e.target.value)} />
+                    </Campo>
+                  ) : null}
+                </div>
+                <div className='mt-4 flex justify-end'>
+                  <Boton variante='primario' type='submit' icono={HiOutlineCheck} disabled={ocupado}>
+                    Guardar
+                  </Boton>
+                </div>
+              </Tarjeta>
+            </form>
+          </div>
+        </>
+      ) : null}
+
+      <Confirmar
+        abierto={anular !== null}
+        alCambiar={(v) => !v && setAnular(null)}
+        titulo='Anular anticipo'
+        mensaje={anular ? `Se anulará el anticipo del ${fecha(anular.fechaSolicitud)} por ${cop(anular.cesantiasPagadas)} y sus novedades.` : ""}
+        textoAccion='Anular'
+        variante='peligro'
+        alConfirmar={confirmarAnulacion}
+      />
     </Pagina>
   );
 }

@@ -1,1 +1,16 @@
-export type { ICreditoEstudio, ICuotaCredito } from "../types";
+export type {
+  BeneficiarioCredito,
+  IAbonoCredito,
+  ICreditoActivo,
+  ICuotaManual,
+  ICuotaPlan,
+  IDetalleCreditoEstudio,
+  IEstadoCreditoEmpleado,
+  INuevoCreditoEstudio,
+  IParametrosPlanCredito,
+  IPlanCredito,
+  IResultadoCredito,
+  ITipoCreditoEstudio,
+  ModalidadCredito,
+  TipoCuotaCredito,
+} from "../types";

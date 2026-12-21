@@ -3,20 +3,31 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
-import { getValeMenu, type IValeMenu } from "@/server/domains/servicios/vale-menu";
-import { getEmpleados, type IEmpleado } from "@/server/domains/gestion-humana/empleados";
+import { modoDemo } from "@/server/lib/fuente-datos";
+import {
+  getCentrosMenu,
+  getEmpleadosMenu,
+  getEntregasHoyMenu,
+  getParametrosContablesMenu,
+  type ICentroMenu,
+  type IEmpleadoMenu,
+  type IParametroContableMenu,
+  type IValeMenu,
+} from "@/server/domains/servicios/vale-menu";
 import { ValeMenuManager } from "@/modules/servicios/vale-menu";
 
 export const metadata: Metadata = { title: "Vale menú" };
 
 export default async function ValeMenuPage() {
-  let vale: IValeMenu;
-  let empleados: IEmpleado[];
+  let centros: ICentroMenu[];
+  let empleados: IEmpleadoMenu[];
+  let entregasHoy: IValeMenu[];
+  let parametros: IParametroContableMenu[];
   try {
-    [vale, empleados] = await Promise.all([getValeMenu(), getEmpleados()]);
+    [centros, empleados, entregasHoy, parametros] = await Promise.all([getCentrosMenu(), getEmpleadosMenu(), getEntregasHoyMenu(), getParametrosContablesMenu()]);
   } catch (e) {
     unstable_rethrow(e);
     return <ErrorCarga recurso="el vale menú" detalle={(e as Error).message} />;
   }
-  return <ValeMenuManager initialData={vale} empleados={empleados.filter((e) => e.estado === "Activo")} />;
+  return <ValeMenuManager demo={modoDemo()} centros={centros} empleados={empleados} entregasHoy={entregasHoy} parametros={parametros} />;
 }

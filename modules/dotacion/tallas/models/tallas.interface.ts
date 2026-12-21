@@ -1,1 +1,1 @@
-export type { ClavePrenda, IFilaCargueTallas, ITallasEmpleado, ITallasEmpleadoForm, Tallas } from "@/server/domains/dotacion/types";
+export type { IEmpleadoDotacion, IFilaCargueTallas, ITallaEmpleado, ITallasEmpleado, ITipoArticuloDotacion } from "@/server/domains/dotacion/types";

@@ -1,206 +1,163 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlineCheck, HiOutlinePencilSquare, HiOutlineXMark } from "react-icons/hi2";
-import { Boton, BotonIcono, Campo, Confirmar, Datos, Entrada, Formulario, GrillaKpi, Kpi, PanelLateral, Pagina, PestanaContenido, Pestanas, Selector, Tabla, Tarjeta, cop, fecha, usePanel, type Columna } from "@/components/perseo";
-import { guardarParametroViaticoServerAction, resolverViaticoServerAction } from "@/app/[locale]/(protected)/servicios/viaticos/actions";
+import { HiOutlineArrowUturnLeft, HiOutlineCheck, HiOutlinePencilSquare, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi2";
+import { Boton, BotonIcono, Campo, Entrada, Pagina, PanelLateral, PestanaContenido, Pestanas, Tabla, Tarjeta, cop, fecha, type Columna } from "@/components/perseo";
+import { guardarParametroViaticoServerAction, listarViaticosServerAction, voboViaticoServerAction } from "@/app/[locale]/(protected)/servicios/viaticos/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
-import { columnasViatico } from "./viaticos-manager";
-import type { IConceptosViatico, IParametroViatico, ISolicitudViatico } from "../models/viaticos.interface";
+import { NombreUbicacion } from "./ubicacion";
+import { VoBos } from "./vobos";
+import type { IParametroViatico, IResumenViatico, IUbicacion, IVoBosViatico, TipoVoBoViatico } from "../models/viaticos.interface";
 
-const ETQ: Record<keyof IConceptosViatico, string> = {
-  desayuno: "Desayuno", almuerzo: "Almuerzo", cena: "Cena", alojamiento: "Alojamiento", casaAeropuerto: "Casa - Aeropuerto", aeropuertoCasa: "Aeropuerto - Casa",
-  casaTerminal: "Casa - Terminal", terminalCasa: "Terminal - Casa", transporteLocal: "Transporte local", imprevistos: "Imprevistos", otros: "Otros",
-};
-const TARIFAS: { k: keyof IParametroViatico; t: string }[] = [
-  { k: "desayuno", t: "Desayuno" }, { k: "almuerzo", t: "Almuerzo" }, { k: "cena", t: "Cena" }, { k: "alojamiento", t: "Alojamiento" },
-  { k: "trAeropuerto", t: "Tr. aeropuerto" }, { k: "trTerminal", t: "Tr. terminal" }, { k: "recorrido", t: "Recorrido" }, { k: "representacion", t: "Representación" },
+const VOBOS: { tipo: TipoVoBoViatico; campo: keyof IVoBosViatico; texto: string }[] = [
+  { tipo: "A", campo: "jefeArea", texto: "Jefe de área" },
+  { tipo: "U", campo: "jefeUnidad", texto: "Jefe de unidad" },
+  { tipo: "N", campo: "nomina", texto: "Nómina" },
 ];
+const MONTOS: [keyof IParametroViatico, string][] = [
+  ["representacion", "Gastos de representación / día"],
+  ["alojamiento", "Alojamiento / noche"],
+  ["desayuno", "Desayuno"],
+  ["almuerzo", "Almuerzo"],
+  ["cena", "Cena"],
+  ["transporteTerminal", "Traslado terminal"],
+  ["transporteAereo", "Traslado aeropuerto"],
+  ["recorridoPromedio", "Recorrido promedio"],
+];
+const vacio = (jerarquia: number): IParametroViatico => ({
+  id: null, jerarquia, alojamiento: 0, representacion: 0, transporteTerminal: 0, transporteAereo: 0, recorridoPromedio: 0, desayuno: 0, almuerzo: 0, cena: 0, tarifasRuta: [],
+});
 
-/** Bandeja de autorización de viáticos y tarifas por tipo de funcionario y ciudad. */
-export function AutorizacionViaticosManager({ initialData, parametros: p0 }: { initialData: ISolicitudViatico[]; parametros: IParametroViatico[] }) {
-  const [solicitudes, setSolicitudes] = React.useState(initialData);
-  const [parametros, setParametros] = React.useState(p0);
-  const detalle = usePanel<ISolicitudViatico>();
-  const editor = usePanel<IParametroViatico>();
-  const [rechazo, setRechazo] = React.useState<ISolicitudViatico | null>(null);
-  const pendientes = solicitudes.filter((s) => s.estado === "Pendiente");
+/**
+ * Autorización de viáticos (autorizacionViaticos / aprobarViaticos del PHP) y tarifas por jerarquía (ParametrosViaticos).
+ * El VoBo de nómina exige el del jefe de área; quitar el de nómina anula las novedades generadas que sigan pendientes.
+ */
+export function AutorizacionViaticosManager({ demo = true, inicial, parametros: parametrosIniciales, departamentos }: { demo?: boolean; inicial: IResumenViatico[]; parametros: IParametroViatico[]; departamentos: IUbicacion[] }) {
+  const [pendientes, setPendientes] = React.useState(inicial);
+  const [parametros, setParametros] = React.useState(parametrosIniciales);
+  const [edicion, setEdicion] = React.useState<IParametroViatico | null>(null);
 
-  const resolver = async (s: ISolicitudViatico, estado: "Confirmada" | "Rechazada") => {
-    const r = await ejecutarAccion(() => resolverViaticoServerAction(s.id, estado), estado === "Confirmada" ? "Viático autorizado." : "Viático rechazado.");
-    if (r) {
-      setSolicitudes((xs) => xs.map((x) => (x.id === r.id ? r : x)));
-      detalle.alCambiar(false);
-    }
+  const refrescar = async () => {
+    const r = await ejecutarAccion(() => listarViaticosServerAction("P", null));
+    if (r) setPendientes(r);
+  };
+  const vobo = async (s: IResumenViatico, tipo: TipoVoBoViatico, dar: boolean) => {
+    const r = await ejecutarAccion(() => voboViaticoServerAction(s.id, tipo, dar), dar ? "VoBo registrado." : "VoBo retirado.");
+    if (r) void refrescar();
+  };
+  const guardar = async () => {
+    if (!edicion) return;
+    const r = await ejecutarAccion(() => guardarParametroViaticoServerAction(edicion), "Parámetros guardados.");
+    if (r) (setParametros(r), setEdicion(null));
   };
 
-  const acciones: Columna<ISolicitudViatico> = {
-    id: "acc",
-    titulo: "",
-    alinear: "der",
-    celda: (s) =>
-      s.estado === "Pendiente" ? (
-        <div className='flex justify-end gap-1' onClick={(e) => e.stopPropagation()}>
-          <BotonIcono etiqueta='Rechazar' icono={HiOutlineXMark} onClick={() => setRechazo(s)} />
-          <Boton tamano='sm' variante='primario' icono={HiOutlineCheck} onClick={() => void resolver(s, "Confirmada")}>
-            Autorizar
-          </Boton>
+  const columnas: Columna<IResumenViatico>[] = [
+    { id: "id", titulo: "N.º", valor: (s) => s.id },
+    { id: "emp", titulo: "Funcionario", valor: (s) => s.nombre || s.cedula, celda: (s) => <div><div>{s.nombre || "—"}</div><div className='text-xs text-muted-foreground'>{s.cedula}</div></div> },
+    { id: "des", titulo: "Destino", celda: (s) => <NombreUbicacion departamentos={departamentos} departamento={s.destinoDepartamento} ciudad={s.destinoCiudad} /> },
+    { id: "fec", titulo: "Viaje", valor: (s) => s.fechaSalida, celda: (s) => `${fecha(s.fechaSalida)} – ${fecha(s.fechaRegreso)}` },
+    { id: "nom", titulo: "Total nómina", valor: (s) => s.totalNomina, celda: (s) => cop(s.totalNomina), alinear: "der" },
+    { id: "tot", titulo: "Total", valor: (s) => s.total, celda: (s) => <strong>{cop(s.total)}</strong>, alinear: "der" },
+    { id: "est", titulo: "VoBo", celda: (s) => <VoBos vobos={s.vobos} /> },
+    {
+      id: "acc",
+      titulo: "",
+      alinear: "der",
+      celda: (s) => (
+        <div className='flex justify-end gap-1'>
+          {VOBOS.map((v) =>
+            s.vobos[v.campo] ? (
+              <Boton key={v.tipo} tamano='sm' variante='fantasma' icono={HiOutlineArrowUturnLeft} title={`Quitar VoBo ${v.texto}`} onClick={() => void vobo(s, v.tipo, false)}>
+                {v.texto}
+              </Boton>
+            ) : (
+              <Boton key={v.tipo} tamano='sm' icono={HiOutlineCheck} disabled={v.tipo === "N" && !s.vobos.jefeArea} title={v.tipo === "N" && !s.vobos.jefeArea ? "Falta el VoBo del jefe del área" : `Dar VoBo ${v.texto}`} onClick={() => void vobo(s, v.tipo, true)}>
+                {v.texto}
+              </Boton>
+            ),
+          )}
         </div>
-      ) : (
-        <span className='text-xs text-muted-foreground'>{s.aprobo} · {s.fechaAutorizacion ? fecha(s.fechaAutorizacion) : ""}</span>
       ),
-  };
-
-  const colParam: Columna<IParametroViatico>[] = [
-    { id: "t", titulo: "Tipo de funcionario", valor: (p) => p.tipoFuncionario },
-    { id: "c", titulo: "Ciudad", valor: (p) => p.ciudad },
-    ...TARIFAS.map((x) => ({ id: x.k, titulo: x.t, valor: (p: IParametroViatico) => p[x.k] as number, celda: (p: IParametroViatico) => cop(p[x.k] as number), alinear: "der" as const })),
-    { id: "e", titulo: "", alinear: "der", celda: (p) => <BotonIcono etiqueta='Editar' icono={HiOutlinePencilSquare} onClick={() => editor.abrir(p)} /> },
+    },
   ];
 
+  const colParametros: Columna<IParametroViatico>[] = [
+    { id: "j", titulo: "Jerarquía", valor: (p) => p.jerarquia },
+    ...MONTOS.slice(0, 5).map(([k, t]): Columna<IParametroViatico> => ({ id: k, titulo: t, valor: (p) => p[k] as number, celda: (p) => cop(p[k] as number), alinear: "der" })),
+    { id: "r", titulo: "Tarifas de ruta", valor: (p) => p.tarifasRuta.length, alinear: "der" },
+    { id: "acc", titulo: "", alinear: "der", celda: (p) => <BotonIcono icono={HiOutlinePencilSquare} etiqueta='Editar' onClick={() => setEdicion(structuredClone(p))} /> },
+  ];
+  const set = (p: Partial<IParametroViatico>) => setEdicion((e) => (e ? { ...e, ...p } : e));
+
   return (
-    <Pagina eyebrow='Viáticos' titulo='Autorización de viáticos' descripcion='Revise las solicitudes de su equipo y autorice o rechace el desembolso.' demo>
-      <GrillaKpi columnas={3}>
-        <Kpi etiqueta='Pendientes por autorizar' valor={pendientes.length} tono='advertencia' />
-        <Kpi etiqueta='Valor pendiente' valor={cop(pendientes.reduce((s, x) => s + x.total, 0))} />
-        <Kpi etiqueta='Autorizado en el mes' valor={cop(solicitudes.filter((s) => s.estado === "Confirmada").reduce((s, x) => s + x.total, 0))} tono='exito' />
-      </GrillaKpi>
-      <Pestanas
-        items={[
-          { valor: "bandeja", texto: "Solicitudes", conteo: pendientes.length },
-          { valor: "parametros", texto: "Parámetros de viáticos" },
-        ]}
-        defecto='bandeja'>
-        <PestanaContenido valor='bandeja'>
+    <Pagina eyebrow='Servicios' titulo='Autorización de viáticos' descripcion='VoBo del jefe de área, del jefe de unidad y de nómina, y tarifas por jerarquía del cargo.' demo={demo}>
+      <Pestanas items={[{ valor: "p", texto: "Pendientes de VoBo", conteo: pendientes.length }, { valor: "t", texto: "Tarifas por jerarquía", conteo: parametros.length }]}>
+        <PestanaContenido valor='p'>
           <Tarjeta>
-            <Tabla columnas={columnasViatico([acciones])} filas={solicitudes} clave={(s) => s.id} buscar='Buscar funcionario, destino o motivo' alSeleccionar={(s) => detalle.abrir(s)} exportar='autorizacion-viaticos' />
+            <Tabla columnas={columnas} filas={pendientes} clave={(s) => s.id} buscar exportar='viaticos-pendientes' vacio='No hay solicitudes pendientes.' />
           </Tarjeta>
         </PestanaContenido>
-        <PestanaContenido valor='parametros'>
+        <PestanaContenido valor='t'>
           <Tarjeta
-            titulo='Tarifas por tipo de funcionario y ciudad'
             acciones={
-              <Boton tamano='sm' onClick={() => editor.abrir(null)}>
-                Nueva tarifa
+              <Boton icono={HiOutlinePlus} onClick={() => setEdicion(vacio(Math.max(0, ...parametros.map((p) => p.jerarquia)) + 1))}>
+                Nueva jerarquía
               </Boton>
             }>
-            <Tabla columnas={colParam} filas={parametros} clave={(p) => p.id} agrupar={(p) => p.tipoFuncionario} densa porPagina={50} />
+            <Tabla columnas={colParametros} filas={parametros} clave={(p) => p.jerarquia} densa vacio='Sin tarifas configuradas.' />
           </Tarjeta>
         </PestanaContenido>
       </Pestanas>
-
       <PanelLateral
-        abierto={detalle.abierto}
-        alCambiar={detalle.alCambiar}
+        abierto={!!edicion}
+        alCambiar={(v) => !v && setEdicion(null)}
         ancho='lg'
-        titulo={detalle.registro ? `Solicitud N.º ${detalle.registro.id}` : ""}
-        descripcion={detalle.registro ? `${detalle.registro.nombre} · ${detalle.registro.cargo}` : ""}
+        titulo={edicion?.id == null ? "Nueva jerarquía" : `Tarifas jerarquía ${edicion?.jerarquia}`}
         pie={
-          detalle.registro?.estado === "Pendiente" ? (
-            <>
-              <Boton onClick={() => setRechazo(detalle.registro)}>Rechazar</Boton>
-              <Boton variante='primario' onClick={() => void resolver(detalle.registro!, "Confirmada")}>
-                Autorizar {cop(detalle.registro.total)}
-              </Boton>
-            </>
-          ) : null
+          <>
+            <Boton onClick={() => setEdicion(null)}>Cancelar</Boton>
+            <Boton variante='primario' onClick={guardar}>
+              Guardar
+            </Boton>
+          </>
         }>
-        {detalle.registro ? (
-          <div className='space-y-5'>
-            <Datos
-              columnas={2}
-              items={[
-                { etiqueta: "Itinerario", valor: `${detalle.registro.origen} → ${detalle.registro.destinoFinal}` },
-                { etiqueta: "Fechas", valor: `${fecha(detalle.registro.fecSalida)} – ${fecha(detalle.registro.fecIngreso)}` },
-                { etiqueta: "Transporte", valor: `${detalle.registro.transporte}${detalle.registro.aerolinea ? ` · ${detalle.registro.aerolinea}` : ""}` },
-                { etiqueta: "Solicitada", valor: fecha(detalle.registro.fechaSolicitud) },
-                { etiqueta: "Jefe 1", valor: detalle.registro.jefe1 },
-                { etiqueta: "Jefe 2", valor: detalle.registro.jefe2 || "—" },
-              ]}
-            />
-            <div>
-              <p className='mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Motivo</p>
-              <p className='text-sm text-foreground'>{detalle.registro.motivo}</p>
+        {edicion && (
+          <div className='flex flex-col gap-4'>
+            <Campo etiqueta='Jerarquía' requerido>
+              <Entrada type='number' min={1} disabled={edicion.id != null} value={edicion.jerarquia} onChange={(e) => set({ jerarquia: Number(e.target.value) || 0 })} />
+            </Campo>
+            <div className='grid grid-cols-2 gap-3'>
+              {MONTOS.map(([k, t]) => (
+                <Campo key={k} etiqueta={t}>
+                  <Entrada inputMode='numeric' value={(edicion[k] as number) || ""} onChange={(e) => set({ [k]: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+                </Campo>
+              ))}
             </div>
-            <table className='w-full text-sm'>
-              <tbody className='divide-y divide-border'>
-                {(Object.keys(ETQ) as (keyof IConceptosViatico)[])
-                  .filter((k) => detalle.registro!.conceptos[k] > 0)
-                  .map((k) => (
-                    <tr key={k}>
-                      <td className='py-1.5 text-muted-foreground'>{ETQ[k]}</td>
-                      <td className='py-1.5 text-right tabular-nums'>{cop(detalle.registro!.conceptos[k])}</td>
-                    </tr>
-                  ))}
-                <tr className='font-semibold'>
-                  <td className='py-2'>Total desembolso</td>
-                  <td className='py-2 text-right tabular-nums'>{cop(detalle.registro.total)}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div className='flex flex-col gap-2'>
+              <div className='flex items-center justify-between'>
+                <p className='text-sm font-medium'>Tarifas de recorrido por ciudad</p>
+                <Boton tamano='sm' variante='fantasma' icono={HiOutlinePlus} onClick={() => set({ tarifasRuta: [...edicion.tarifasRuta, { departamento: "", ciudad: "", valor: 0 }] })}>
+                  Agregar
+                </Boton>
+              </div>
+              {edicion.tarifasRuta.map((r, i) => (
+                <div key={i} className='grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2'>
+                  <Campo etiqueta='Cód. depto.'>
+                    <Entrada value={r.departamento} onChange={(e) => set({ tarifasRuta: edicion.tarifasRuta.map((x, j) => (j === i ? { ...x, departamento: e.target.value } : x)) })} />
+                  </Campo>
+                  <Campo etiqueta='Cód. municipio'>
+                    <Entrada value={r.ciudad} onChange={(e) => set({ tarifasRuta: edicion.tarifasRuta.map((x, j) => (j === i ? { ...x, ciudad: e.target.value } : x)) })} />
+                  </Campo>
+                  <Campo etiqueta='Valor'>
+                    <Entrada inputMode='numeric' value={r.valor || ""} onChange={(e) => set({ tarifasRuta: edicion.tarifasRuta.map((x, j) => (j === i ? { ...x, valor: Number(e.target.value.replace(/\D/g, "")) || 0 } : x)) })} />
+                  </Campo>
+                  <BotonIcono icono={HiOutlineTrash} etiqueta='Quitar' tono='peligro' onClick={() => set({ tarifasRuta: edicion.tarifasRuta.filter((_, j) => j !== i) })} />
+                </div>
+              ))}
+            </div>
           </div>
-        ) : null}
+        )}
       </PanelLateral>
-
-      <Confirmar
-        abierto={!!rechazo}
-        alCambiar={(v) => !v && setRechazo(null)}
-        titulo='Rechazar solicitud'
-        mensaje={rechazo ? `Se rechazará la solicitud N.º ${rechazo.id} de ${rechazo.nombre} por ${cop(rechazo.total)}.` : ""}
-        textoAccion='Rechazar'
-        variante='peligro'
-        alConfirmar={async () => {
-          if (rechazo) await resolver(rechazo, "Rechazada");
-          setRechazo(null);
-        }}
-      />
-
-      <EditorTarifa
-        abierto={editor.abierto}
-        alCambiar={editor.alCambiar}
-        registro={editor.registro}
-        alGuardar={async (p) => {
-          const r = await ejecutarAccion(() => guardarParametroViaticoServerAction(p), "Tarifa guardada.");
-          if (r) {
-            setParametros((xs) => (xs.some((x) => x.id === r.id) ? xs.map((x) => (x.id === r.id ? r : x)) : [...xs, r]));
-            editor.alCambiar(false);
-          }
-        }}
-      />
     </Pagina>
-  );
-}
-
-function EditorTarifa({ abierto, alCambiar, registro, alGuardar }: { abierto: boolean; alCambiar: (v: boolean) => void; registro: IParametroViatico | null; alGuardar: (p: IParametroViatico) => Promise<void> }) {
-  const base: IParametroViatico = { id: 0, tipoFuncionario: "Profesional", ciudad: "", desayuno: 0, almuerzo: 0, cena: 0, alojamiento: 0, trAeropuerto: 0, trTerminal: 0, recorrido: 0, representacion: 0, estado: "A" };
-  const [p, setP] = React.useState(base);
-  React.useEffect(() => setP(registro ?? base), [registro, abierto]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <PanelLateral
-      abierto={abierto}
-      alCambiar={alCambiar}
-      titulo={registro ? "Editar tarifa" : "Nueva tarifa"}
-      pie={
-        <>
-          <Boton onClick={() => alCambiar(false)}>Cancelar</Boton>
-          <Boton variante='primario' disabled={!p.ciudad.trim()} onClick={() => void alGuardar(p)}>
-            Guardar
-          </Boton>
-        </>
-      }>
-      <Formulario columnas={2}>
-        <Campo etiqueta='Tipo de funcionario' requerido>
-          <Selector value={p.tipoFuncionario} onChange={(e) => setP({ ...p, tipoFuncionario: e.target.value as IParametroViatico["tipoFuncionario"] })} opciones={["Directivo", "Profesional", "Técnico / operativo"]} />
-        </Campo>
-        <Campo etiqueta='Ciudad' requerido>
-          <Entrada value={p.ciudad} onChange={(e) => setP({ ...p, ciudad: e.target.value })} />
-        </Campo>
-        {TARIFAS.map((x) => (
-          <Campo key={x.k} etiqueta={x.t}>
-            <Entrada type='number' min={0} step={1000} value={p[x.k] as number} onChange={(e) => setP({ ...p, [x.k]: Number(e.target.value) || 0 })} />
-          </Campo>
-        ))}
-      </Formulario>
-    </PanelLateral>
   );
 }

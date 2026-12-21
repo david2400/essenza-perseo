@@ -1,1 +1,1 @@
-export type { IAnticipo, IAnticipoForm, ISaldoCesantias } from "../types";
+export type { IAnticipoCesantias, ICotizacionAnticipo, IMotivoAnticipo, INuevoAnticipo } from "../types";

@@ -1,4 +1,6 @@
 import "server-only";
+import { cache } from "react";
+import { retroactivoRepository } from "./repository";
 
-/** El retroactivo no tiene consultas iniciales: se calcula al previsualizar. */
-export {};
+export const getConceptosRetroactivo = cache(() => retroactivoRepository.conceptos());
+export const getEquivalenciasRetroactivo = cache(() => retroactivoRepository.equivalencias());

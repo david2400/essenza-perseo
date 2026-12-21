@@ -2,29 +2,32 @@
 
 import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
-import { tallasRepository } from "./repository";
-import type { IFilaCargueTallas, ITallasEmpleado, ITallasEmpleadoForm } from "./types";
+import { tallasRepository as r } from "./repository";
+import type { IEmpleadoDotacion, IFilaCargueTallas, ITallasEmpleado } from "./types";
 
-export async function guardarTallasAction(f: ITallasEmpleadoForm): Promise<ActionResult<ITallasEmpleado>> {
+async function ejecutar<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
-    return { success: true, data: await tallasRepository.guardar(f) };
+    return { success: true, data: await fn() };
   } catch (error) {
     return handleError(error);
   }
 }
 
+export async function empleadosDotacionAction(unidadId: number | null, areaId: number | null): Promise<ActionResult<IEmpleadoDotacion[]>> {
+  return ejecutar(() => r.empleados(unidadId, areaId));
+}
+export async function tallasEmpleadoAction(empleadoId: number): Promise<ActionResult<ITallasEmpleado>> {
+  return ejecutar(() => r.tallas(empleadoId));
+}
+export async function guardarTallasAction(empleadoId: number, recibeDotacion: boolean, tallas: { tipoArticuloId: number; talla: string }[]): Promise<ActionResult<ITallasEmpleado>> {
+  return ejecutar(() => r.guardar(empleadoId, recibeDotacion, tallas));
+}
+export async function eliminarTallasAction(empleadoId: number): Promise<ActionResult<void>> {
+  return ejecutar(() => r.eliminar(empleadoId));
+}
 export async function validarCargueTallasAction(contenido: string, separador: "," | ";"): Promise<ActionResult<IFilaCargueTallas[]>> {
-  try {
-    return { success: true, data: await tallasRepository.validar(contenido, separador) };
-  } catch (error) {
-    return handleError(error);
-  }
+  return ejecutar(() => r.validarCargue(contenido, separador));
 }
-
 export async function cargarTallasAction(filas: IFilaCargueTallas[]): Promise<ActionResult<number>> {
-  try {
-    return { success: true, data: await tallasRepository.cargar(filas) };
-  } catch (error) {
-    return handleError(error);
-  }
+  return ejecutar(() => r.cargar(filas));
 }

@@ -2,46 +2,57 @@
 
 import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
-import { valeMenuRepository } from "./repository";
-import type { IAutorizadoMenu, IEntregaMenu } from "./types";
+import { valeMenuRepository as r } from "./repository";
+import type { ICategoriaMenu, IParametroContableMenu, IReporteEntregasMenu, IReporteExternosMenu, IResultadoCausacionMenu, IValeMenu } from "./types";
 
-export async function guardarDiasMenuAction(dias: string[]): Promise<ActionResult<string[]>> {
+async function ejecutar<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
-    return { success: true, data: await valeMenuRepository.guardarDias(dias) };
+    return { success: true, data: await fn() };
   } catch (error) {
     return handleError(error);
   }
 }
 
-export async function autorizarMenuAction(empleadoId: number, vlrEmpleado: number): Promise<ActionResult<IAutorizadoMenu>> {
-  try {
-    return { success: true, data: await valeMenuRepository.autorizar(empleadoId, vlrEmpleado) };
-  } catch (error) {
-    return handleError(error);
-  }
-}
+export type CalendarioMenu = { vales: IValeMenu[]; categoria: ICategoriaMenu | null };
 
-export async function eliminarAutorizadoMenuAction(id: number): Promise<ActionResult<void>> {
-  try {
-    await valeMenuRepository.eliminarAutorizado(id);
-    return { success: true, data: undefined };
-  } catch (error) {
-    return handleError(error);
-  }
-}
+const calendario = async (empleadoId: number, anio: number, mes: number): Promise<CalendarioMenu> => {
+  const [vales, categoria] = await Promise.all([r.vales(empleadoId, anio, mes), r.categoria(empleadoId).catch(() => null)]);
+  return { vales, categoria };
+};
 
-export async function entregarMenuAction(cedula: string, fecha: string): Promise<ActionResult<IEntregaMenu>> {
-  try {
-    return { success: true, data: await valeMenuRepository.entregar(cedula, fecha) };
-  } catch (error) {
-    return handleError(error);
-  }
+export async function calendarioMenuAction(empleadoId: number, anio: number, mes: number): Promise<ActionResult<CalendarioMenu>> {
+  return ejecutar(() => calendario(empleadoId, anio, mes));
 }
-
-export async function grabarNovedadesMenuAction(desde: string, hasta: string): Promise<ActionResult<number>> {
-  try {
-    return { success: true, data: await valeMenuRepository.grabarNovedades(desde, hasta) };
-  } catch (error) {
-    return handleError(error);
-  }
+export async function autorizarMenuAction(empleadoId: number, fechas: string[], centro: string, subcentro: string, observacion: string, anio: number, mes: number): Promise<ActionResult<CalendarioMenu>> {
+  return ejecutar(async () => (await r.autorizar(empleadoId, fechas, centro, subcentro, observacion), calendario(empleadoId, anio, mes)));
+}
+export async function anularValeMenuAction(id: number, empleadoId: number, anio: number, mes: number): Promise<ActionResult<CalendarioMenu>> {
+  return ejecutar(async () => (await r.anular(id), calendario(empleadoId, anio, mes)));
+}
+export async function categoriaMenuAction(empleadoId: number): Promise<ActionResult<ICategoriaMenu>> {
+  return ejecutar(() => r.categoria(empleadoId));
+}
+export async function entregarMenuAction(empleadoId: number, fecha: string | null): Promise<ActionResult<IValeMenu[]>> {
+  return ejecutar(async () => (await r.entregar(empleadoId, fecha), r.entregasHoy()));
+}
+export async function cancelarEntregaMenuAction(id: number): Promise<ActionResult<IValeMenu[]>> {
+  return ejecutar(async () => (await r.cancelarEntrega(id), r.entregasHoy()));
+}
+export async function guardarParametroMenuAction(p: IParametroContableMenu): Promise<ActionResult<IParametroContableMenu[]>> {
+  return ejecutar(async () => (await r.guardarParametro(p), r.parametros()));
+}
+export async function inactivarParametroMenuAction(id: number): Promise<ActionResult<IParametroContableMenu[]>> {
+  return ejecutar(async () => (await r.inactivarParametro(id), r.parametros()));
+}
+export async function causarMenuAction(desde: string, hasta: string): Promise<ActionResult<IResultadoCausacionMenu>> {
+  return ejecutar(() => r.causar(desde, hasta));
+}
+export async function externosMenuAction(desde: string, hasta: string): Promise<ActionResult<IResultadoCausacionMenu>> {
+  return ejecutar(() => r.externos(desde, hasta));
+}
+export async function reporteEntregasMenuAction(meses: number[], fecha: string | null): Promise<ActionResult<IReporteEntregasMenu[]>> {
+  return ejecutar(() => r.reporteEntregas(meses, fecha));
+}
+export async function reporteExternosMenuAction(meses: number[]): Promise<ActionResult<IReporteExternosMenu[]>> {
+  return ejecutar(() => r.reporteExternos(meses));
 }

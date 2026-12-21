@@ -1,37 +1,11 @@
 /** @format */
 
 import "server-only";
-import { ACTIVOS, AFP, BANCOS, EPS, azar, elegir, entre, redondear } from "./base";
-import type { IAporteAdministradora, IBorradorPila, IRegistroAporte } from "@/server/domains/seguridad-social/types";
+import { ACTIVOS, BANCOS, azar, elegir, entre, redondear } from "./base";
 import type { IDeduccionFuncionario, IParametrosRetencion, IRangoRetencion } from "@/server/domains/retencion/types";
 import type { IAccionContable, IDocumentoNel, IEmbargoPlano, ILogContable, ITransferenciaBanco } from "@/server/domains/archivos/types";
 
 const r = azar(5252);
-const nit = () => `${entre(r, 800, 900)}${entre(r, 100, 999)}${entre(r, 100, 999)}`;
-
-/* Seguridad social -----------------------------------------------------------------------------*/
-const base = ACTIVOS.reduce((s, e) => s + e.salario, 0);
-const porSub = (sub: IAporteAdministradora["subsistema"], nombres: readonly string[], tarifa: number, campo?: (e: (typeof ACTIVOS)[number]) => string): IAporteAdministradora[] =>
-  nombres.map((n, i) => {
-    const afiliados = campo ? ACTIVOS.filter((e) => campo(e) === n) : ACTIVOS.slice(0, i === 0 ? ACTIVOS.length : 0);
-    return { subsistema: sub, codigo: `${sub.slice(0, 3).toUpperCase()}${String(10 + i * 7).padStart(3, "0")}`, nit: nit(), nombre: n, afiliados: afiliados.length, aporte: redondear(afiliados.reduce((s, e) => s + e.salario, 0) * tarifa, 100) };
-  });
-export const APORTES_PILA: IAporteAdministradora[] = [
-  ...porSub("Salud", EPS, 0.125, (e) => e.eps),
-  ...porSub("Pensión", AFP, 0.16, (e) => e.afp),
-  ...porSub("ARL", ["ARL Sura"], 0.01044),
-  ...porSub("Caja", ["Comfenalco Quindío"], 0.04),
-  { subsistema: "SENA/ICBF" as const, codigo: "SENA", nit: "899999034", nombre: "SENA", afiliados: ACTIVOS.length, aporte: redondear(base * 0.02, 100) },
-  { subsistema: "SENA/ICBF" as const, codigo: "ICBF", nit: "899999239", nombre: "ICBF", afiliados: ACTIVOS.length, aporte: redondear(base * 0.03, 100) },
-].filter((a) => a.afiliados > 0);
-
-const registros = (n: number, k: number): IRegistroAporte[] =>
-  ACTIVOS.slice(k, k + n).map((e) => ({ empleadoId: e.id, cedula: e.cedula, nombre: e.nombre, ibcSalud: e.salario, salud: redondear(e.salario * 0.125, 100), ibcPension: e.salario, pension: redondear(e.salario * 0.16, 100), arl: redondear(e.salario * 0.00522, 100), caja: redondear(e.salario * 0.04, 100) }));
-export const BORRADORES_PILA: IBorradorPila[] = ([
-  { id: 1, periodo: "2026-12", planilla: "E", totalAportes: 0, creadoPor: "mgiraldo", fecha: "2026-12-12", estado: "Pendiente", registros: registros(24, 0) },
-  { id: 2, periodo: "2026-12", planilla: "K", totalAportes: 0, creadoPor: "mgiraldo", fecha: "2026-12-12", estado: "Pendiente", registros: registros(6, 30) },
-  { id: 3, periodo: "2026-11", planilla: "E", totalAportes: 0, creadoPor: "dlopez", fecha: "2026-11-11", estado: "Con VoBo", registros: registros(24, 40) },
-] satisfies IBorradorPila[]).map((b) => ({ ...b, totalAportes: b.registros.reduce((s, x) => s + x.salud + x.pension + x.arl + x.caja, 0) }));
 
 /* Retención ------------------------------------------------------------------------------------*/
 export const PARAMETROS_RETENCION: IParametrosRetencion[] = [

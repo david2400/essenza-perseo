@@ -3,20 +3,22 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
-import { getAnticipos, type IAnticipo } from "@/server/domains/prestaciones/anticipos";
+import { modoDemo } from "@/server/lib/fuente-datos";
+import { getMotivosAnticipo, type IMotivoAnticipo } from "@/server/domains/prestaciones/anticipos";
 import { getEmpleados, type IEmpleado } from "@/server/domains/gestion-humana/empleados";
 import { AnticiposManager } from "@/modules/prestaciones/anticipos";
 
 export const metadata: Metadata = { title: "Anticipos de cesantías" };
 
 export default async function AnticiposPage() {
-  let anticipos: IAnticipo[];
+  let motivos: IMotivoAnticipo[];
   let empleados: IEmpleado[];
   try {
-    [anticipos, empleados] = await Promise.all([getAnticipos(), getEmpleados()]);
+    [motivos, empleados] = await Promise.all([getMotivosAnticipo(), getEmpleados()]);
   } catch (e) {
     unstable_rethrow(e);
-    return <ErrorCarga recurso="los anticipos" detalle={(e as Error).message} />;
+    return <ErrorCarga recurso="los anticipos de cesantías" detalle={(e as Error).message} />;
   }
-  return <AnticiposManager initialData={anticipos} empleados={empleados.filter((e) => e.estado === "Activo")} />;
+  const activos = empleados.filter((e) => e.estado === "Activo").map((e) => ({ id: e.id, cedula: e.cedula, nombre: e.nombre }));
+  return <AnticiposManager demo={modoDemo()} motivos={motivos} empleados={activos} />;
 }

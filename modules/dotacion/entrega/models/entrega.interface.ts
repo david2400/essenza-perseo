@@ -1,1 +1,9 @@
-export type { IAsientoDotacion, IContabilizacionDotacion, IEntregaDotacion } from "@/server/domains/dotacion/types";
+export type {
+  IAsientoDotacion,
+  IEntregaDotacion,
+  IItemEntregaDotacion,
+  ILineaEntregaDotacion,
+  IPaqueteDotacion,
+  IPendienteDotacion,
+  IResultadoContabilizacionDotacion,
+} from "@/server/domains/dotacion/types";

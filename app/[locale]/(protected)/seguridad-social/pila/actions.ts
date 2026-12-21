@@ -1,12 +1,19 @@
 "use server";
 
-import { resumenPilaAction, procesarPilaAction } from "@/server/domains/seguridad-social/pila";
-import type { IResumenPila } from "@/server/domains/seguridad-social/pila";
+import { archivoPilaAction, cerrarPilaAction, consultarPilaAction, generarPilaAction, unidadesPilaAction } from "@/server/domains/seguridad-social/pila";
 
-export async function resumenPilaServerAction(anio: number, mes: number, planilla: "E" | "K") {
-  return resumenPilaAction(anio, mes, planilla);
+export async function consultarPilaServerAction(anio: number, mes: number, unidadId: number | null) {
+  return consultarPilaAction(anio, mes, unidadId);
 }
-
-export async function procesarPilaServerAction(anio: number, mes: number, planilla: "E" | "K") {
-  return procesarPilaAction(anio, mes, planilla);
+export async function generarPilaServerAction(anio: number, mes: number, unidadId: number) {
+  return generarPilaAction(anio, mes, unidadId);
+}
+export async function cerrarPilaServerAction(anio: number, mes: number, unidadId: number) {
+  return cerrarPilaAction(anio, mes, unidadId);
+}
+export async function archivoPilaServerAction(anio: number, mes: number, unidadId: number | null) {
+  return archivoPilaAction(anio, mes, unidadId);
+}
+export async function unidadesPilaServerAction() {
+  return unidadesPilaAction();
 }

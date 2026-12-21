@@ -1,1 +1,14 @@
-export type { EstadoViatico, IConceptosViatico, IParametroViatico, ISolicitudViatico, ISolicitudViaticoForm, TipoFuncionarioViatico, TransporteViatico } from "../types";
+export type {
+  IDetalleViatico,
+  IJerarquiaViatico,
+  IParametroViatico,
+  IResumenViatico,
+  ISolicitudViatico,
+  ISolicitudViaticoForm,
+  ITarifaRutaViatico,
+  IUbicacion,
+  IVoBosViatico,
+  NecesidadViatico,
+  TipoGastoViatico,
+  TipoVoBoViatico,
+} from "../types";

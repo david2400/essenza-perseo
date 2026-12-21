@@ -2,69 +2,140 @@
 
 /** Bienestar y servicios: viáticos, pagos por tesorería, vale menú y puntos de venta (PHP `hvempleado`). */
 
-export type TipoFuncionarioViatico = "Directivo" | "Profesional" | "Técnico / operativo";
-
-/** Tarifas de viáticos por tipo de funcionario y ciudad (`ParametrosViaticos`). */
-export interface IParametroViatico {
+/** Departamento o municipio (Maestra.dbo.Departamentos / Municipios: códigos DANE). */
+export interface IUbicacion {
   id: number;
-  tipoFuncionario: TipoFuncionarioViatico;
+  nombre: string;
+}
+
+export interface ITarifaRutaViatico {
+  departamento: string;
   ciudad: string;
-  desayuno: number;
-  almuerzo: number;
-  cena: number;
+  valor: number;
+}
+
+/** Tarifas de viáticos por jerarquía del cargo (ParametrosViaticos del PHP). */
+export interface IParametroViatico {
+  id: number | null;
+  jerarquia: number;
   alojamiento: number;
-  trAeropuerto: number;
-  trTerminal: number;
-  recorrido: number;
   representacion: number;
-  estado: "A" | "I";
-}
-
-export type TransporteViatico = "Aéreo" | "Intermunicipal" | "Municipal";
-export type EstadoViatico = "Pendiente" | "Confirmada" | "Rechazada";
-
-export interface IConceptosViatico {
+  transporteTerminal: number;
+  transporteAereo: number;
+  recorridoPromedio: number;
   desayuno: number;
   almuerzo: number;
   cena: number;
-  alojamiento: number;
-  casaAeropuerto: number;
-  aeropuertoCasa: number;
-  casaTerminal: number;
-  terminalCasa: number;
-  transporteLocal: number;
-  imprevistos: number;
-  otros: number;
+  tarifasRuta: ITarifaRutaViatico[];
 }
 
-/** Solicitud de viáticos (`SolicitudViaticos` / `AutorizacionViaticos`). */
-export interface ISolicitudViatico {
+/** Jerarquía del funcionario, sus jefes de VoBo y las tarifas que le aplican. */
+export interface IJerarquiaViatico {
+  empleadoId: number;
+  jerarquia: number;
+  etiqueta: string;
+  jefeAreaId: number | null;
+  jefeArea: string;
+  jefeUnidadId: number | null;
+  jefeUnidad: string;
+  parametros: IParametroViatico | null;
+}
+
+export type TipoGastoViatico = "aereo" | "intermunicipal" | "municipal" | "recorrido" | "alojamiento" | "otros";
+export type NecesidadViatico = TipoGastoViatico | "alimentacion";
+
+export interface IDetalleViatico {
+  tipo: TipoGastoViatico;
+  origenDepartamento: number | null;
+  origenCiudad: number | null;
+  destinoDepartamento: number | null;
+  destinoCiudad: number | null;
+  origen: string;
+  destino: string;
+  dias: number | null;
+  noches: number | null;
+  valor: number;
+}
+
+/** Datos que digita el solicitante (SolicitudViaticos_controller.guardar). */
+export interface ISolicitudViaticoForm {
+  empleadoId: number;
+  motivo: string;
+  observaciones: string;
+  fechaSalida: string;
+  horaSalida: string;
+  fechaRegreso: string;
+  horaRegreso: string;
+  destinoDepartamento: number | null;
+  destinoCiudad: number | null;
+  necesidades: NecesidadViatico[];
+  desayunos: number;
+  almuerzos: number;
+  cenas: number;
+  /** c-a casa → aeropuerto; c-t casa → terminal. */
+  transporte1: "c-a" | "c-t" | null;
+  /** a-c aeropuerto → casa; t-c terminal → casa. */
+  transporte2: "a-c" | "t-c" | null;
+  detalles: IDetalleViatico[];
+}
+
+/** VoBo dado (usuario y fecha) o null si falta. */
+export interface IVoBosViatico {
+  jefeArea: string | null;
+  jefeUnidad: string | null;
+  nomina: string | null;
+}
+
+export interface ISolicitudViatico extends ISolicitudViaticoForm {
+  id: number;
+  cedula: string;
+  nombre: string;
+  jerarquia: number;
+  jefeAreaId: number | null;
+  jefeUnidadId: number | null;
+  valorTransporte1: number;
+  valorTransporte2: number;
+  valorDesayunos: number;
+  valorAlmuerzos: number;
+  valorCenas: number;
+  imprevistos: number;
+  valorImprevistos: number;
+  totalNomina: number;
+  total: number;
+  /** P pendiente, A aprobada por nómina. */
+  estado: string;
+  vobos: IVoBosViatico;
+  creadoPor: string;
+}
+
+/** Fila del listado (listarRegistros): totales por tipo de gasto. */
+export interface IResumenViatico {
   id: number;
   empleadoId: number;
   cedula: string;
   nombre: string;
-  cargo: string;
-  tipoFuncionario: TipoFuncionarioViatico;
-  origen: string;
-  destino: string;
-  destinoFinal: string;
-  transporte: TransporteViatico;
-  aerolinea: string;
-  fecSalida: string;
-  fecIngreso: string;
-  motivo: string;
-  observaciones: string;
-  jefe1: string;
-  jefe2: string;
-  conceptos: IConceptosViatico;
+  destinoDepartamento: number | null;
+  destinoCiudad: number | null;
+  fechaSalida: string;
+  fechaRegreso: string;
+  aereo: number;
+  intermunicipal: number;
+  municipal: number;
+  recorrido: number;
+  alojamiento: number;
+  otros: number;
+  transporteLocal: number;
+  alimentacion: number;
+  imprevistos: number;
   total: number;
-  estado: EstadoViatico;
-  fechaSolicitud: string;
-  aprobo: string | null;
-  fechaAutorizacion: string | null;
+  totalNomina: number;
+  estado: string;
+  vobos: IVoBosViatico;
+  jefeAreaId: number | null;
+  jefeUnidadId: number | null;
 }
 
-export type ISolicitudViaticoForm = Omit<ISolicitudViatico, "id" | "nombre" | "cedula" | "cargo" | "total" | "estado" | "fechaSolicitud" | "aprobo" | "fechaAutorizacion">;
+export type TipoVoBoViatico = "A" | "U" | "N";
 
 /** Pago por tesorería de un periodo o liquidación (`PagosTesoreria`). */
 export interface IPagoTesoreria {
@@ -86,30 +157,80 @@ export interface IPagoTesoreria {
 export type IPagoTesoreriaForm = Pick<IPagoTesoreria, "empleadoId" | "anio" | "mes" | "periodo" | "liquidacion" | "valorTesoreria" | "valorAjuste" | "observacion"> & { id?: number };
 
 /** Funcionario autorizado para vale menú del restaurante (`Valemenu`). */
-export interface IAutorizadoMenu {
+/** Vale de menú (Vale_menu_autorizacion): A autorizado, E entregado, I anulado. */
+export interface IValeMenu {
   id: number;
   empleadoId: number;
   cedula: string;
-  nombre: string;
   centro: string;
   subcentro: string;
-  vlrEmpleado: number;
+  valor: number;
+  observacion: string;
+  estado: "A" | "E" | "I";
+  fecha: string;
+  entregadoPor: string;
+  entregadoEn: string;
+  novedadId: number | null;
+  causado: boolean;
+  tipoEmpleado: string;
+  creadoPor: string;
 }
-export interface IEntregaMenu {
+
+/** Valor del menú según salarios mínimos devengados (≤ 2 SMLV: menú 1; si no, menú 2). */
+export interface ICategoriaMenu {
+  valor: number;
+  salariosMinimos: number;
+  salario: number;
+  valorAlmuerzo: number;
+}
+
+export interface IEmpleadoMenu {
   id: number;
   cedula: string;
   nombre: string;
-  centro: string;
-  fecEntrega: string;
-  usrEntrega: string;
-  vlrEmpleado: number;
-  estado: "Entregado" | "Novedad grabada";
 }
-export interface IValeMenu {
-  /** Días (AAAA-MM-DD) habilitados para el menú en el mes. */
-  diasHabilitados: string[];
-  autorizados: IAutorizadoMenu[];
-  entregas: IEntregaMenu[];
+
+export interface ICentroMenu {
+  codigo: string;
+  nombre: string;
+  subcentros: { codigo: string; nombre: string }[];
+}
+
+/** Cuenta contable por centro para causar los vales (ParamCtaContablesCausacion). */
+export interface IParametroContableMenu {
+  id: number | null;
+  cuenta: string;
+  contrapartida: string;
+  centro: string;
+  subcentro: string;
+  descripcion: string;
+  activo: boolean;
+}
+
+export interface IResultadoCausacionMenu {
+  encabezadoId: number | null;
+  vales: number;
+  debito: number;
+  credito: number;
+  sinEquivalencia: number;
+  resultadoSiesa: string;
+}
+
+export interface IReporteEntregasMenu {
+  fecha: string;
+  categoria: string;
+  centro: string;
+  subcentro: string;
+  valor: number;
+  cantidad: number;
+}
+
+export interface IReporteExternosMenu {
+  cedula: string;
+  cantidad: number;
+  total: number;
+  centro: string;
+  subcentro: string;
 }
 
 /** Punto de venta (antes "Droguerías") con su caja y conexión. */

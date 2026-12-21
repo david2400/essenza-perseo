@@ -12,7 +12,7 @@ const LINEA: ILineaIngreso = { articulo: "", talla: "", cantidad: 1, valor: 0, i
 const BAJO = 5;
 
 /** Ingreso de inventario de dotación por compra y kardex por artículo y talla. */
-export function InventarioDotacionManager({ saldos: s0, articulos, proveedores }: { saldos: ISaldoArticulo[]; articulos: Articulo[]; proveedores: string[] }) {
+export function InventarioDotacionManager({ demo = true, saldos: s0, articulos, proveedores }: { demo?: boolean; saldos: ISaldoArticulo[]; articulos: Articulo[]; proveedores: string[] }) {
   const [saldos, setSaldos] = React.useState(s0);
   const [tab, setTab] = React.useState("ingreso");
   const [cab, setCab] = React.useState({ proveedor: "", factura: "", fecha: "2026-12-14" });
@@ -61,7 +61,7 @@ export function InventarioDotacionManager({ saldos: s0, articulos, proveedores }
   });
 
   return (
-    <Pagina eyebrow='Dotación' titulo='Inventario de dotación' descripcion='Ingrese las compras de dotación por factura y consulte el kardex por artículo y talla.' demo>
+    <Pagina eyebrow='Dotación' titulo='Inventario de dotación' descripcion='Ingrese las compras de dotación por factura y consulte el kardex por artículo y talla.' demo={demo}>
       <GrillaKpi columnas={4}>
         <Kpi etiqueta='Referencias (artículo · talla)' valor={num(saldos.length)} />
         <Kpi etiqueta='Unidades en inventario' valor={num(saldos.reduce((s, x) => s + x.saldo, 0))} />

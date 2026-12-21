@@ -2,16 +2,6 @@
 
 /** Dotación: inventario (kardex), asignación y entrega, contabilización y tallas de empleados. */
 
-export const PRENDAS = [
-  { clave: "camisa", texto: "Camisa / blusa" },
-  { clave: "pantalon", texto: "Pantalón" },
-  { clave: "calzado", texto: "Calzado" },
-  { clave: "bata", texto: "Bata / uniforme antifluido" },
-  { clave: "chaqueta", texto: "Chaqueta" },
-] as const;
-export type ClavePrenda = (typeof PRENDAS)[number]["clave"];
-export type Tallas = Record<ClavePrenda, string>;
-
 /** Saldo de un artículo por talla (`kardexDotacion`). */
 export interface ISaldoArticulo {
   id: string;
@@ -49,58 +39,118 @@ export interface IIngresoInventarioForm {
   lineas: ILineaIngreso[];
 }
 
-/** Dotación asignada a un empleado y su entrega (`EntregaDotacion`). */
+/** Tipo de artículo con su clase de talla (NO-APLICA: no lleva talla). */
+export interface ITipoArticuloDotacion {
+  id: number;
+  nombre: string;
+  claseTalla: string;
+}
+
+/** Empleado con contrato vigente candidato a dotación (TallasEmpleado: listarColaboradores). */
+export interface IEmpleadoDotacion {
+  empleadoId: number;
+  cedula: string;
+  nombre: string;
+  unidad: string;
+  area: string;
+  baseSalarial: string;
+  recibeDotacion: boolean;
+}
+
+export interface ITallaEmpleado {
+  tipoArticuloId: number;
+  tipoArticulo: string;
+  talla: string;
+  claseTalla: string;
+}
+
+export interface ITallasEmpleado {
+  empleadoId: number;
+  recibeDotacion: boolean;
+  tallas: ITallaEmpleado[];
+}
+
+/** Fila del archivo de cargue (CargueTallasEmpleados): cédula + una talla por tipo de artículo. */
+export interface IFilaCargueTallas {
+  fila: number;
+  cedula: string;
+  empleadoId: number | null;
+  tallas: { tipoArticuloId: number; talla: string }[];
+  error: string | null;
+}
+
+export interface IPaqueteDotacion {
+  id: number;
+  tipoId: number;
+  tipo: string;
+  nombre: string;
+}
+
+/** Artículo del paquete pendiente por entregar al empleado (EntregaDotacion). */
+export interface IPendienteDotacion {
+  articuloId: number;
+  articulo: string;
+  tipoArticulo: string;
+  porEntregar: number;
+  completo: boolean;
+}
+
+export interface ILineaEntregaDotacion {
+  articuloId: number;
+  cantidad: number;
+  referenciaVale: string;
+}
+
+export interface IResultadoEntregaDotacion {
+  entregaId: number;
+  unidades: number;
+  completa: boolean;
+}
+
 export interface IEntregaDotacion {
   id: number;
   empleadoId: number;
   cedula: string;
   nombre: string;
-  area: string;
-  dotacion: string;
+  paquete: string;
   cantidad: number;
-  entregado: number;
-  fechaEntrega: string | null;
-  estado: "Pendiente" | "Parcial" | "Entregada";
+  completa: boolean;
+  fecha: string;
 }
 
-/** Línea contable de la dotación entregada en el mes (`ContabilizacionDotacion`). */
+export interface IItemEntregaDotacion {
+  id: number;
+  articulo: string;
+  talla: string;
+  cantidad: number;
+  referenciaVale: string;
+  proveedor: string;
+  valor: number;
+  iva: number;
+  fecha: string;
+}
+
+/** Línea contable de la dotación entregada (ContabilizacionDotacion). */
 export interface IAsientoDotacion {
   id: number;
-  cedula: string;
-  nombre: string;
-  centro: string;
-  subcentro: string;
-  cuenta: string;
-  descripcion: string;
-  valor: number;
-  fuente: string;
-}
-export interface IContabilizacionDotacion {
   anio: number;
   mes: number;
-  estado: "Sin contabilizar" | "Contabilizado" | "Enviado a Siesa";
-  lineas: IAsientoDotacion[];
+  descripcion: string;
+  cuenta: string;
+  centro: string;
+  subcentro: string;
+  tercero: string;
+  valor: number;
+  naturaleza: string;
 }
 
-/** Tallas y dotación de un empleado (`TallasEmpleado`). */
-export interface ITallasEmpleado {
-  empleadoId: number;
-  cedula: string;
-  nombre: string;
-  area: string;
-  unidad: string;
-  tipoContrato: string;
-  recibeDotacion: boolean;
-  dotacion: string;
-  tallas: Tallas;
-}
-export type ITallasEmpleadoForm = Pick<ITallasEmpleado, "empleadoId" | "recibeDotacion" | "dotacion" | "tallas">;
-
-/** Fila del archivo de cargue de tallas (`CargueTallasEmpleados`). */
-export interface IFilaCargueTallas {
-  fila: number;
-  cedula: string;
-  nombre: string | null;
-  tallas: Tallas;
-  error: string | null;
+export interface IResultadoContabilizacionDotacion {
+  encabezadoId: number | null;
+  anio: number;
+  mes: number;
+  lineasDebito: number;
+  lineasCredito: number;
+  debito: number;
+  credito: number;
+  omitidas: number;
 }

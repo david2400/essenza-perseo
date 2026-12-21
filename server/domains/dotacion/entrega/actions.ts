@@ -2,45 +2,38 @@
 
 import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
-import { entregaDotacionRepository } from "./repository";
-import type { IContabilizacionDotacion, IEntregaDotacion } from "./types";
+import { entregaRepository as r } from "./repository";
+import type { IAsientoDotacion, IEntregaDotacion, IItemEntregaDotacion, ILineaEntregaDotacion, IPendienteDotacion, IResultadoContabilizacionDotacion, IResultadoEntregaDotacion } from "./types";
 
-export async function generarEntregasAction(dotacion: string, cantidad: number): Promise<ActionResult<IEntregaDotacion[]>> {
+async function ejecutar<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
-    return { success: true, data: await entregaDotacionRepository.generar(dotacion, cantidad) };
+    return { success: true, data: await fn() };
   } catch (error) {
     return handleError(error);
   }
 }
 
-export async function entregarDotacionAction(id: number, cantidad: number, fecha: string): Promise<ActionResult<IEntregaDotacion>> {
-  try {
-    return { success: true, data: await entregaDotacionRepository.entregar(id, cantidad, fecha) };
-  } catch (error) {
-    return handleError(error);
-  }
+export async function buscarInscritosDotacionAction(documento: string): Promise<ActionResult<{ empleadoId: number; cedula: string; nombre: string }[]>> {
+  return ejecutar(() => r.inscritos(documento));
 }
-
-export async function contabilizacionDotacionAction(anio: number, mes: number): Promise<ActionResult<IContabilizacionDotacion>> {
-  try {
-    return { success: true, data: await entregaDotacionRepository.contabilizacion(anio, mes) };
-  } catch (error) {
-    return handleError(error);
-  }
+export async function pendientesDotacionAction(paqueteId: number, empleadoId: number): Promise<ActionResult<IPendienteDotacion[]>> {
+  return ejecutar(() => r.pendientes(paqueteId, empleadoId));
 }
-
-export async function contabilizarDotacionAction(anio: number, mes: number): Promise<ActionResult<IContabilizacionDotacion>> {
-  try {
-    return { success: true, data: await entregaDotacionRepository.contabilizar(anio, mes) };
-  } catch (error) {
-    return handleError(error);
-  }
+export async function entregarDotacionAction(paqueteId: number, empleadoId: number, lineas: ILineaEntregaDotacion[]): Promise<ActionResult<{ resultado: IResultadoEntregaDotacion; entregas: IEntregaDotacion[] }>> {
+  return ejecutar(async () => {
+    const resultado = await r.entregar(paqueteId, empleadoId, lineas);
+    return { resultado, entregas: await r.entregas() };
+  });
 }
-
-export async function pasarDotacionASiesaAction(anio: number, mes: number): Promise<ActionResult<IContabilizacionDotacion>> {
-  try {
-    return { success: true, data: await entregaDotacionRepository.pasarASiesa(anio, mes) };
-  } catch (error) {
-    return handleError(error);
-  }
+export async function itemsEntregaDotacionAction(entregaId: number): Promise<ActionResult<IItemEntregaDotacion[]>> {
+  return ejecutar(() => r.items(entregaId));
+}
+export async function asientosDotacionAction(mes: number | null): Promise<ActionResult<IAsientoDotacion[]>> {
+  return ejecutar(() => r.asientos(mes));
+}
+export async function contabilizarDotacionAction(): Promise<ActionResult<IResultadoContabilizacionDotacion>> {
+  return ejecutar(() => r.contabilizar());
+}
+export async function enviarDotacionSiesaAction(): Promise<ActionResult<string>> {
+  return ejecutar(() => r.enviarSiesa());
 }

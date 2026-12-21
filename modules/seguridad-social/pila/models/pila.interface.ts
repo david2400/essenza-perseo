@@ -1,1 +1,1 @@
-export type { IAporteAdministradora, IResumenPila, Subsistema } from "@/server/domains/seguridad-social/types";
+export type { IAporteEmpleado, IArchivoPila, IPlanillaPila, IUnidadPila } from "@/server/domains/seguridad-social/types";

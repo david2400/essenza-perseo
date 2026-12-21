@@ -1,24 +1,54 @@
 "use server";
 
-import { guardarDiasMenuAction, autorizarMenuAction, eliminarAutorizadoMenuAction, entregarMenuAction, grabarNovedadesMenuAction } from "@/server/domains/servicios/vale-menu";
-import type { IAutorizadoMenu, IEntregaMenu } from "@/server/domains/servicios/vale-menu";
+import {
+  calendarioMenuAction,
+  autorizarMenuAction,
+  anularValeMenuAction,
+  categoriaMenuAction,
+  entregarMenuAction,
+  cancelarEntregaMenuAction,
+  guardarParametroMenuAction,
+  inactivarParametroMenuAction,
+  causarMenuAction,
+  externosMenuAction,
+  reporteEntregasMenuAction,
+  reporteExternosMenuAction,
+} from "@/server/domains/servicios/vale-menu";
+import type { IParametroContableMenu } from "@/server/domains/servicios/vale-menu";
 
-export async function guardarDiasMenuServerAction(dias: string[]) {
-  return guardarDiasMenuAction(dias);
+export async function calendarioMenuServerAction(empleadoId: number, anio: number, mes: number) {
+  return calendarioMenuAction(empleadoId, anio, mes);
 }
-
-export async function autorizarMenuServerAction(empleadoId: number, vlrEmpleado: number) {
-  return autorizarMenuAction(empleadoId, vlrEmpleado);
+export async function autorizarMenuServerAction(empleadoId: number, fechas: string[], centro: string, subcentro: string, observacion: string, anio: number, mes: number) {
+  return autorizarMenuAction(empleadoId, fechas, centro, subcentro, observacion, anio, mes);
 }
-
-export async function eliminarAutorizadoMenuServerAction(id: number) {
-  return eliminarAutorizadoMenuAction(id);
+export async function anularValeMenuServerAction(id: number, empleadoId: number, anio: number, mes: number) {
+  return anularValeMenuAction(id, empleadoId, anio, mes);
 }
-
-export async function entregarMenuServerAction(cedula: string, fecha: string) {
-  return entregarMenuAction(cedula, fecha);
+export async function categoriaMenuServerAction(empleadoId: number) {
+  return categoriaMenuAction(empleadoId);
 }
-
-export async function grabarNovedadesMenuServerAction(desde: string, hasta: string) {
-  return grabarNovedadesMenuAction(desde, hasta);
+export async function entregarMenuServerAction(empleadoId: number, fecha: string | null) {
+  return entregarMenuAction(empleadoId, fecha);
+}
+export async function cancelarEntregaMenuServerAction(id: number) {
+  return cancelarEntregaMenuAction(id);
+}
+export async function guardarParametroMenuServerAction(p: IParametroContableMenu) {
+  return guardarParametroMenuAction(p);
+}
+export async function inactivarParametroMenuServerAction(id: number) {
+  return inactivarParametroMenuAction(id);
+}
+export async function causarMenuServerAction(desde: string, hasta: string) {
+  return causarMenuAction(desde, hasta);
+}
+export async function externosMenuServerAction(desde: string, hasta: string) {
+  return externosMenuAction(desde, hasta);
+}
+export async function reporteEntregasMenuServerAction(meses: number[], fecha: string | null) {
+  return reporteEntregasMenuAction(meses, fecha);
+}
+export async function reporteExternosMenuServerAction(meses: number[]) {
+  return reporteExternosMenuAction(meses);
 }

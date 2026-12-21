@@ -419,3 +419,21 @@ export const perseoFetch = {
     return serverRequest<T>('DELETE', rutaPerseo(path), { ...opts, baseUrl: env.perseoBaseUrl });
   },
 } as const;
+
+/**
+ * Descarga un archivo de perseo_java (planos PILA, banco, contables…). Devuelve el nombre del
+ * Content-Disposition y el contenido en base64 para entregarlo al navegador sin alterar la codificación.
+ */
+export async function perseoArchivo(path: string, params?: Record<string, unknown>): Promise<{ nombre: string; base64: string }> {
+  const [authHeaders, fwdHeaders] = await Promise.all([getAuthHeaders(), forwardedHeaders()]);
+  const response = await fetch(buildUrl(rutaPerseo(path), params, env.perseoBaseUrl), {
+    method: 'GET',
+    headers: { Accept: '*/*', ...authHeaders, ...fwdHeaders },
+    signal: senalConTimeout('GET'),
+  });
+  if (!response.ok) await handleResponse(response);
+  const disposicion = response.headers.get('content-disposition') ?? '';
+  const nombre = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposicion)?.[1] ?? 'archivo.txt';
+  const base64 = Buffer.from(await response.arrayBuffer()).toString('base64');
+  return { nombre: decodeURIComponent(nombre), base64 };
+}

@@ -1,1 +1,1 @@
-export type { IBorradorPila, IRegistroAporte } from "../types";
+export type { IBorradorAporte, IEmpleadoPila, ILineaPila, IRevisionBorradores } from "../types";

@@ -1,12 +1,14 @@
 "use server";
 
-import { saldoCesantiasAction, registrarAnticipoAction } from "@/server/domains/prestaciones/anticipos";
-import type { IAnticipo, IAnticipoForm, ISaldoCesantias } from "@/server/domains/prestaciones/anticipos";
+import { anularAnticipoAction, cesantiasEmpleadoAction, registrarAnticipoAction } from "@/server/domains/prestaciones/anticipos";
+import type { INuevoAnticipo } from "@/server/domains/prestaciones/anticipos";
 
-export async function saldoCesantiasServerAction(empleadoId: number) {
-  return saldoCesantiasAction(empleadoId);
+export async function cesantiasEmpleadoServerAction(empleadoId: number) {
+  return cesantiasEmpleadoAction(empleadoId);
 }
-
-export async function registrarAnticipoServerAction(f: IAnticipoForm) {
-  return registrarAnticipoAction(f);
+export async function registrarAnticipoServerAction(empleadoId: number, a: INuevoAnticipo) {
+  return registrarAnticipoAction(empleadoId, a);
+}
+export async function anularAnticipoServerAction(empleadoId: number, controlId: number) {
+  return anularAnticipoAction(empleadoId, controlId);
 }

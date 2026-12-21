@@ -152,6 +152,7 @@ export const empleadoPerseo = {
         empresa: perfil.accounting_company === 1 ? "Comfenalco Quindío" : "",
         centro: centro || txt(perfil.operation_center_code),
         subtipo: txt(perfil.contributor_subtype) || "00",
+        puc: txt(perfil.accounting_plan_code),
         tipoCuenta: CUENTA[txt(e.bank_account_type)] ?? "",
         capacidadManual: txt(perfil.pharmacy_credit_limit),
         extInicio: ext ? fecha(ext.start_date) : "",
@@ -226,8 +227,11 @@ export const empleadoPerseo = {
       profesiones: ((hoja.profession_codes ?? []) as string[]).map(String),
       habitos,
       antecedentes,
-      // Tallas de dotación: se conectan con el módulo de uniformes (lote de dotación).
-      tallas: [],
+      // Tallas de dotación (módulo de uniformes); si el empleado no tiene, queda vacío.
+      tallas: ((await perseoFetch.get<Dto>(`/payroll/uniforms/employees/${id}/sizes`).catch(() => null))?.sizes as Dto[] | undefined ?? []).map((t) => ({
+        prenda: txt(t.article_type),
+        talla: txt(t.size).trim(),
+      })),
     };
   },
 
@@ -299,7 +303,7 @@ export const empleadoPerseo = {
         accounting_company: s("empresa") ? 1 : null,
         operation_center_code: nulo(s("centro")),
         accounting_cost_center_code: subcentro?.legacy_id !== undefined && subcentro?.legacy_id !== null ? txt(subcentro.legacy_id) : null,
-        // IdPucAfecta (Nomina2..PucAfecta): perseo_java aún no expone ese catálogo; ver docs/integracion-perseo.md.
+        // IdPucAfecta del PHP: código de /api/payroll/accounting-plans.
         accounting_plan_code: /^\d+$/.test(s("puc")) ? Number(s("puc")) : null,
         overtime_enabled: false,
         surcharges_enabled: false,

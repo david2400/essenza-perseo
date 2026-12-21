@@ -1,1 +1,10 @@
-export type { IAutorizadoMenu, IEntregaMenu, IValeMenu } from "../types";
+export type {
+  ICategoriaMenu,
+  ICentroMenu,
+  IEmpleadoMenu,
+  IParametroContableMenu,
+  IReporteEntregasMenu,
+  IReporteExternosMenu,
+  IResultadoCausacionMenu,
+  IValeMenu,
+} from "../types";

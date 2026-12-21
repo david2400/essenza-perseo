@@ -97,3 +97,49 @@ export interface IPeriodoVacaciones {
   diasDinero: number;
   estado: "Disfrutado" | "Pagado" | "Pendiente" | "Anulado" | "Reintegrado";
 }
+
+/** Anticipos de cesantías (CesantiasYPrimas::anticipos del PHP) contra `/payroll/severance-advances`. */
+export interface IMotivoAnticipo {
+  id: number;
+  nombre: string;
+  contrapartida: boolean;
+}
+/** Liquidación al corte de la última nómina (PRO_CESANTIAS 'D'). */
+export interface ICotizacionAnticipo {
+  corte: string;
+  baseSalario: string;
+  desde: string;
+  hasta: string;
+  salarioBase: number;
+  dias: number;
+  diasSancion: number;
+  cesantiasPeriodo: number;
+  interesesPeriodo: number;
+  cesantiasDisponible: number;
+  interesesDisponible: number;
+}
+export interface IAnticipoCesantias {
+  id: number;
+  fechaSolicitud: string;
+  desde: string;
+  hasta: string;
+  motivo: number;
+  salarioBase: number;
+  dias: number;
+  cesantias: number;
+  intereses: number;
+  cesantiasPagadas: number;
+  interesesPagados: number;
+  observacion: string;
+  creadoEn: string;
+  creadoPor: string;
+}
+export interface INuevoAnticipo {
+  motivoId: number;
+  fechaSolicitud: string;
+  fechaPago: string;
+  cesantias: number;
+  intereses: number;
+  observacion: string;
+  memorando: string;
+}

@@ -1,1 +1,1 @@
-export type { IAporteAdministradora, IResumenPila, Subsistema } from "../types";
+export type { IAporteEmpleado, IArchivoPila, IPlanillaPila, IUnidadPila } from "../types";

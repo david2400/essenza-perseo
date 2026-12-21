@@ -1,37 +1,80 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlineArrowDownTray, HiOutlineArrowUpTray, HiOutlinePencilSquare } from "react-icons/hi2";
-import { Aviso, Boton, BotonIcono, Campo, Entrada, Formulario, GrillaKpi, Interruptor, Kpi, PanelLateral, Pagina, PestanaContenido, Pestanas, Pill, Selector, Tabla, Tarjeta, notificar, num, usePanel, type Columna } from "@/components/perseo";
-import { cargarTallasServerAction, guardarTallasServerAction, validarCargueTallasServerAction } from "@/app/[locale]/(protected)/dotacion/tallas/actions";
+import { HiOutlineArrowDownTray, HiOutlineArrowUpTray, HiOutlineTrash } from "react-icons/hi2";
+import { Aviso, Boton, Campo, Confirmar, Entrada, GrillaKpi, Interruptor, Kpi, PanelLateral, Pagina, PestanaContenido, Pestanas, Pill, Selector, Tabla, Tarjeta, notificar, num, type Columna } from "@/components/perseo";
+import {
+  cargarTallasServerAction,
+  eliminarTallasServerAction,
+  empleadosDotacionServerAction,
+  guardarTallasServerAction,
+  tallasEmpleadoServerAction,
+  validarCargueTallasServerAction,
+} from "@/app/[locale]/(protected)/dotacion/tallas/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
-import { PRENDAS } from "@/server/domains/dotacion/types";
-import type { IFilaCargueTallas, ITallasEmpleado, ITallasEmpleadoForm } from "../models/tallas.interface";
+import type { IEmpleadoDotacion, IFilaCargueTallas, ITipoArticuloDotacion } from "../models/tallas.interface";
 
-const sinTallas = (t: ITallasEmpleado) => PRENDAS.some((p) => !t.tallas[p.clave]);
+const NO_APLICA = "NO-APLICA";
+type Opcion = { valor: string; texto: string };
 
-/** Asignación de tallas por empleado y cargue masivo desde archivo plano. */
-export function TallasManager({ initialData, dotaciones }: { initialData: ITallasEmpleado[]; dotaciones: string[] }) {
-  const [tallas, setTallas] = React.useState(initialData);
-  const panel = usePanel<ITallasEmpleado>();
-  const [f, setF] = React.useState<ITallasEmpleadoForm | null>(null);
+/**
+ * Tallas de empleados (TallasEmpleado y CargueTallasEmpleados del PHP): colaboradores por unidad y área,
+ * marca "recibe dotación" y una talla por cada tipo de artículo que la requiere; cargue masivo por archivo.
+ */
+export function TallasManager({
+  demo = true,
+  inicial,
+  tipos,
+  unidades,
+  areas,
+}: {
+  demo?: boolean;
+  inicial: IEmpleadoDotacion[];
+  tipos: ITipoArticuloDotacion[];
+  unidades: Opcion[];
+  areas: Opcion[];
+}) {
+  const conTalla = tipos.filter((t) => t.claseTalla !== NO_APLICA);
+  const [empleados, setEmpleados] = React.useState(inicial);
+  const [unidad, setUnidad] = React.useState("");
+  const [area, setArea] = React.useState("");
+  const [edicion, setEdicion] = React.useState<{ empleado: IEmpleadoDotacion; recibe: boolean; tallas: Record<number, string> } | null>(null);
+  const [eliminar, setEliminar] = React.useState(false);
   const [separador, setSeparador] = React.useState<"," | ";">(";");
-  const [archivo, setArchivo] = React.useState<string>("");
+  const [archivo, setArchivo] = React.useState("");
   const [filas, setFilas] = React.useState<IFilaCargueTallas[]>([]);
-  const errores = filas.filter((x) => x.error).length;
 
-  const abrir = (t: ITallasEmpleado) => {
-    setF({ empleadoId: t.empleadoId, recibeDotacion: t.recibeDotacion, dotacion: t.dotacion, tallas: { ...t.tallas } });
-    panel.abrir(t);
+  const filtrar = async (u = unidad, a = area) => {
+    const r = await ejecutarAccion(() => empleadosDotacionServerAction(u ? Number(u) : null, a ? Number(a) : null));
+    if (r) setEmpleados(r);
   };
+
+  const abrir = async (e: IEmpleadoDotacion) => {
+    const t = await ejecutarAccion(() => tallasEmpleadoServerAction(e.empleadoId));
+    if (t) setEdicion({ empleado: e, recibe: t.recibeDotacion, tallas: Object.fromEntries(t.tallas.map((x) => [x.tipoArticuloId, x.talla])) });
+  };
+
   const guardar = async () => {
-    if (!f) return;
-    const r = await ejecutarAccion(() => guardarTallasServerAction(f), "Tallas actualizadas.");
+    if (!edicion) return;
+    const tallas = conTalla.map((t) => ({ tipoArticuloId: t.id, talla: edicion.tallas[t.id] ?? "" }));
+    const r = await ejecutarAccion(() => guardarTallasServerAction(edicion.empleado.empleadoId, edicion.recibe, tallas), "Tallas guardadas.");
     if (r) {
-      setTallas((xs) => xs.map((x) => (x.empleadoId === r.empleadoId ? r : x)));
-      panel.alCambiar(false);
+      setEmpleados((xs) => xs.map((x) => (x.empleadoId === r.empleadoId ? { ...x, recibeDotacion: r.recibeDotacion } : x)));
+      setEdicion(null);
     }
   };
+
+  const confirmarEliminar = async () => {
+    setEliminar(false);
+    if (!edicion) return;
+    const id = edicion.empleado.empleadoId;
+    const r = await ejecutarAccion(() => eliminarTallasServerAction(id), "Se retiró al empleado de la dotación y se borraron sus tallas.");
+    if (r !== null) {
+      setEmpleados((xs) => xs.map((x) => (x.empleadoId === id ? { ...x, recibeDotacion: false } : x)));
+      setEdicion(null);
+    }
+  };
+
   const leer = async (file: File | undefined) => {
     if (!file) return;
     setArchivo(file.name);
@@ -42,12 +85,12 @@ export function TallasManager({ initialData, dotaciones }: { initialData: ITalla
     const n = await ejecutarAccion(() => cargarTallasServerAction(filas));
     if (n === null) return;
     notificar(`Tallas de ${num(n)} empleados actualizadas.`);
-    setTallas((xs) => xs.map((x) => { const fila = filas.find((y) => !y.error && y.cedula === x.cedula); return fila ? { ...x, tallas: fila.tallas } : x; }));
     setFilas([]);
     setArchivo("");
+    void filtrar();
   };
   const plantilla = () => {
-    const txt = [["cedula", ...PRENDAS.map((p) => p.clave)].join(separador), ["1094000000", "M", "10", "37", "M", "M"].join(separador)].join("\n");
+    const txt = [["cedula", ...conTalla.map((t) => t.nombre)].join(separador), ["1094000000", ...conTalla.map(() => "")].join(separador)].join("\n");
     const url = URL.createObjectURL(new Blob([txt], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
@@ -56,98 +99,112 @@ export function TallasManager({ initialData, dotaciones }: { initialData: ITalla
     URL.revokeObjectURL(url);
   };
 
-  const columnas: Columna<ITallasEmpleado>[] = [
-    { id: "c", titulo: "Cédula", valor: (t) => t.cedula, fija: true },
-    { id: "n", titulo: "Nombre", valor: (t) => t.nombre, celda: (t) => <div className='min-w-0'><p className='truncate font-medium text-foreground'>{t.nombre}</p><p className='truncate text-xs text-muted-foreground'>{t.unidad} · {t.area}</p></div> },
-    { id: "tc", titulo: "Tipo de contrato", valor: (t) => t.tipoContrato },
-    { id: "r", titulo: "Recibe dotación", valor: (t) => (t.recibeDotacion ? "Sí" : "No"), celda: (t) => <Pill tono={t.recibeDotacion ? "exito" : "neutro"}>{t.recibeDotacion ? "Sí" : "No"}</Pill> },
-    { id: "d", titulo: "Dotación", valor: (t) => (t.recibeDotacion ? t.dotacion : ""), celda: (t) => (t.recibeDotacion ? t.dotacion : <span className='text-muted-foreground'>—</span>) },
-    ...PRENDAS.map((p) => ({ id: p.clave, titulo: p.texto.split(" ")[0]!, valor: (t: ITallasEmpleado) => t.tallas[p.clave], celda: (t: ITallasEmpleado) => t.tallas[p.clave] || <span className='text-destructive'>—</span>, alinear: "centro" as const })),
-    { id: "a", titulo: "", alinear: "der", celda: (t) => <BotonIcono etiqueta='Editar tallas' icono={HiOutlinePencilSquare} onClick={() => abrir(t)} /> },
+  const columnas: Columna<IEmpleadoDotacion>[] = [
+    { id: "c", titulo: "Cédula", valor: (e) => e.cedula, fija: true },
+    { id: "n", titulo: "Empleado", valor: (e) => e.nombre },
+    { id: "u", titulo: "Unidad", valor: (e) => e.unidad },
+    { id: "a", titulo: "Área", valor: (e) => e.area },
+    { id: "r", titulo: "Recibe dotación", valor: (e) => (e.recibeDotacion ? "Sí" : "No"), celda: (e) => <Pill tono={e.recibeDotacion ? "exito" : "neutro"}>{e.recibeDotacion ? "Sí" : "No"}</Pill> },
   ];
+  const tipoDe = new Map(tipos.map((t) => [t.id, t.nombre]));
   const colCargue: Columna<IFilaCargueTallas>[] = [
-    { id: "f", titulo: "Fila", valor: (x) => x.fila, alinear: "der" },
-    { id: "c", titulo: "Cédula", valor: (x) => x.cedula },
-    { id: "n", titulo: "Nombre", valor: (x) => x.nombre ?? "", celda: (x) => x.nombre ?? <span className='text-muted-foreground'>—</span> },
-    ...PRENDAS.map((p) => ({ id: p.clave, titulo: p.texto.split(" ")[0]!, valor: (x: IFilaCargueTallas) => x.tallas[p.clave], alinear: "centro" as const })),
-    { id: "e", titulo: "Validación", valor: (x) => x.error ?? "OK", celda: (x) => (x.error ? <Pill tono='peligro'>{x.error}</Pill> : <Pill tono='exito'>Válida</Pill>) },
+    { id: "f", titulo: "Fila", valor: (f) => f.fila },
+    { id: "c", titulo: "Cédula", valor: (f) => f.cedula },
+    { id: "t", titulo: "Tallas", valor: (f) => f.tallas.filter((t) => t.talla).map((t) => `${tipoDe.get(t.tipoArticuloId)}: ${t.talla}`).join(" · ") },
+    { id: "e", titulo: "Resultado", celda: (f) => (f.error ? <Pill tono='peligro'>{f.error}</Pill> : <Pill tono='exito'>Lista</Pill>), valor: (f) => f.error ?? "Lista" },
   ];
+  const recibe = empleados.filter((e) => e.recibeDotacion).length;
 
   return (
-    <Pagina eyebrow='Dotación' titulo='Tallas de empleados' descripcion='Asigne las tallas de dotación por empleado o cárguelas desde un archivo plano.' demo>
-      <GrillaKpi columnas={3}>
-        <Kpi etiqueta='Reciben dotación' valor={num(tallas.filter((t) => t.recibeDotacion).length)} />
-        <Kpi etiqueta='Sin tallas completas' valor={num(tallas.filter((t) => t.recibeDotacion && sinTallas(t)).length)} tono='advertencia' />
-        <Kpi etiqueta='Empleados activos' valor={num(tallas.length)} />
-      </GrillaKpi>
-      <Pestanas defecto='asignacion' items={[{ valor: "asignacion", texto: "Asignación de tallas" }, { valor: "cargue", texto: "Cargue de tallas" }]}>
-        <PestanaContenido valor='asignacion'>
+    <Pagina eyebrow='Dotación' titulo='Tallas de empleados' descripcion='Quién recibe dotación y sus tallas por tipo de artículo. Se usan al entregar los paquetes.' demo={demo}>
+      <Pestanas items={[{ valor: "e", texto: "Por empleado" }, { valor: "c", texto: "Cargue masivo" }]}>
+        <PestanaContenido valor='e' className='flex flex-col gap-4'>
+          <GrillaKpi columnas={3}>
+            <Kpi etiqueta='Colaboradores' valor={num(empleados.length)} />
+            <Kpi etiqueta='Reciben dotación' valor={num(recibe)} tono='exito' />
+            <Kpi etiqueta='No reciben' valor={num(empleados.length - recibe)} tono='neutro' />
+          </GrillaKpi>
           <Tarjeta>
-            <Tabla columnas={columnas} filas={tallas} clave={(t) => t.empleadoId} buscar='Buscar cédula o nombre' exportar='tallas-empleados' densa />
+            <div className='flex flex-wrap items-end gap-3'>
+              <Campo etiqueta='Unidad'>
+                <Selector className='w-64' value={unidad} onChange={(e) => (setUnidad(e.target.value), void filtrar(e.target.value, area))} opciones={[{ valor: "", texto: "Todas" }, ...unidades]} />
+              </Campo>
+              <Campo etiqueta='Área'>
+                <Selector className='w-64' value={area} onChange={(e) => (setArea(e.target.value), void filtrar(unidad, e.target.value))} opciones={[{ valor: "", texto: "Todas" }, ...areas]} />
+              </Campo>
+            </div>
+          </Tarjeta>
+          <Tarjeta>
+            <Tabla columnas={columnas} filas={empleados} clave={(e) => e.empleadoId} buscar exportar='tallas-empleados' alSeleccionar={(e) => void abrir(e)} vacio='Sin colaboradores con contrato vigente en el filtro.' />
           </Tarjeta>
         </PestanaContenido>
-        <PestanaContenido valor='cargue'>
-          <Tarjeta
-            titulo='Subir archivo para almacenamiento de tallas de empleados'
-            descripcion={`Columnas: cédula, ${PRENDAS.map((p) => p.texto.toLowerCase()).join(", ")}. La primera fila es el encabezado.`}
-            acciones={
-              <Boton icono={HiOutlineArrowDownTray} onClick={plantilla}>
-                Descargar plantilla
-              </Boton>
-            }>
-            <Formulario columnas={3}>
+        <PestanaContenido valor='c' className='flex flex-col gap-4'>
+          <Tarjeta titulo='Archivo de tallas' descripcion={`Columnas: cédula y una talla por tipo de artículo (${conTalla.map((t) => t.nombre).join(", ")}).`}>
+            <div className='flex flex-wrap items-end gap-3'>
               <Campo etiqueta='Separador'>
-                <Selector value={separador} onChange={(e) => setSeparador(e.target.value as "," | ";")} opciones={[{ valor: ";", texto: "Punto y coma (;)" }, { valor: ",", texto: "Coma (,)" }]} />
+                <Selector className='w-40' value={separador} onChange={(e) => setSeparador(e.target.value as "," | ";")} opciones={[{ valor: ";", texto: "Punto y coma (;)" }, { valor: ",", texto: "Coma (,)" }]} />
               </Campo>
-              <Campo etiqueta='Archivo a subir' ayuda={archivo || "CSV o TXT"} className='sm:col-span-2'>
-                <Entrada type='file' accept='.csv,.txt' onChange={(e) => void leer(e.target.files?.[0])} />
-              </Campo>
-            </Formulario>
-            {filas.length ? (
-              <div className='mt-5 space-y-4'>
-                {errores ? <Aviso tono='advertencia'>{errores} filas con errores no se cargarán.</Aviso> : <Aviso tono='exito'>Todas las filas son válidas.</Aviso>}
-                <Tabla columnas={colCargue} filas={filas} clave={(x) => x.fila} densa porPagina={20} />
-                <div className='flex justify-end'>
-                  <Boton variante='primario' icono={HiOutlineArrowUpTray} disabled={filas.length === errores} onClick={cargar}>
-                    Cargar {filas.length - errores} filas
-                  </Boton>
-                </div>
-              </div>
-            ) : null}
+              <label className='inline-flex cursor-pointer'>
+                <input type='file' accept='.csv,.txt' className='sr-only' onChange={(e) => void leer(e.target.files?.[0])} />
+                <span className='inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3.5 text-sm hover:bg-muted'>
+                  <HiOutlineArrowUpTray className='h-4 w-4' /> {archivo || "Seleccionar archivo"}
+                </span>
+              </label>
+              <Boton icono={HiOutlineArrowDownTray} onClick={plantilla}>
+                Plantilla
+              </Boton>
+              <Boton variante='primario' disabled={!filas.some((f) => !f.error)} onClick={cargar}>
+                Cargar {num(filas.filter((f) => !f.error).length)} filas válidas
+              </Boton>
+            </div>
           </Tarjeta>
+          {!!filas.length && (
+            <Tarjeta>
+              <Tabla columnas={colCargue} filas={filas} clave={(f) => f.fila} densa />
+            </Tarjeta>
+          )}
+          <Aviso tono='info'>Cargar un empleado lo inscribe para recibir dotación, como en el PHP.</Aviso>
         </PestanaContenido>
       </Pestanas>
+
       <PanelLateral
-        abierto={panel.abierto}
-        alCambiar={panel.alCambiar}
-        titulo='Asignación de tallas'
-        descripcion={panel.registro ? `${panel.registro.nombre} · ${panel.registro.area}` : ""}
+        abierto={!!edicion}
+        alCambiar={(v) => !v && setEdicion(null)}
+        titulo={edicion?.empleado.nombre || edicion?.empleado.cedula || ""}
+        descripcion={edicion ? `${edicion.empleado.cedula} · ${edicion.empleado.area}` : undefined}
         pie={
           <>
-            <Boton onClick={() => panel.alCambiar(false)}>Cancelar</Boton>
+            <Boton icono={HiOutlineTrash} variante='fantasma' onClick={() => setEliminar(true)}>
+              Retirar de dotación
+            </Boton>
+            <Boton onClick={() => setEdicion(null)}>Cancelar</Boton>
             <Boton variante='primario' onClick={guardar}>
               Guardar
             </Boton>
           </>
         }>
-        {f ? (
-          <div className='space-y-5'>
-            <Interruptor etiqueta='Recibe dotación' marcado={f.recibeDotacion} alCambiar={(v) => setF({ ...f, recibeDotacion: v })} />
-            {f.recibeDotacion ? (
-              <Campo etiqueta='Dotación'>
-                <Selector value={f.dotacion} onChange={(e) => setF({ ...f, dotacion: e.target.value })} opciones={dotaciones} />
-              </Campo>
-            ) : null}
-            <Formulario columnas={2}>
-              {PRENDAS.map((p) => (
-                <Campo key={p.clave} etiqueta={p.texto}>
-                  <Entrada value={f.tallas[p.clave]} onChange={(e) => setF({ ...f, tallas: { ...f.tallas, [p.clave]: e.target.value.toUpperCase() } })} />
+        {edicion && (
+          <div className='flex flex-col gap-4'>
+            <Interruptor etiqueta='Recibe dotación' marcado={edicion.recibe} alCambiar={(v) => setEdicion((e) => (e ? { ...e, recibe: v } : e))} />
+            <div className='grid grid-cols-2 gap-3'>
+              {conTalla.map((t) => (
+                <Campo key={t.id} etiqueta={t.nombre} ayuda={t.claseTalla}>
+                  <Entrada maxLength={6} value={edicion.tallas[t.id] ?? ""} onChange={(e) => setEdicion((x) => (x ? { ...x, tallas: { ...x.tallas, [t.id]: e.target.value.toUpperCase() } } : x))} />
                 </Campo>
               ))}
-            </Formulario>
+            </div>
           </div>
-        ) : null}
+        )}
       </PanelLateral>
+      <Confirmar
+        abierto={eliminar}
+        alCambiar={setEliminar}
+        titulo='Retirar de dotación'
+        mensaje='Se borran las tallas del empleado y deja de recibir dotación.'
+        textoAccion='Retirar'
+        variante='peligro'
+        alConfirmar={confirmarEliminar}
+      />
     </Pagina>
   );
 }

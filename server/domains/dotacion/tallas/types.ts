@@ -1,2 +1,1 @@
-export type { ClavePrenda, IFilaCargueTallas, ITallasEmpleado, ITallasEmpleadoForm, Tallas } from "../types";
-export { PRENDAS } from "../types";
+export type { IEmpleadoDotacion, IFilaCargueTallas, ITallaEmpleado, ITallasEmpleado, ITipoArticuloDotacion } from "../types";

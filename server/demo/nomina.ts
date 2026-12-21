@@ -3,8 +3,6 @@
 import "server-only";
 import { ACTIVOS, azar, elegir, entre, redondear } from "./base";
 import type {
-  ICreditoEstudio,
-  ICuotaCredito,
   IConceptoNomina,
   IIncapacidad,
   INovedad,
@@ -126,44 +124,6 @@ export const INCAPACIDADES: IIncapacidad[] = (() => {
     };
   });
 })();
-
-function amortizar(valor: number, tasa: number, plazo: number, inicio: string, pagadas: number): ICuotaCredito[] {
-  const i = tasa / 100;
-  const cuota = i === 0 ? valor / plazo : (valor * i) / (1 - Math.pow(1 + i, -plazo));
-  let saldo = valor;
-  const [a, m] = inicio.split("-").map(Number) as [number, number];
-  return Array.from({ length: plazo }, (_, n) => {
-    const interes = Math.round(saldo * i);
-    const capital = Math.round(cuota - interes);
-    saldo = Math.max(0, saldo - capital);
-    const mes = ((m - 1 + n) % 12) + 1;
-    const anio = a + Math.floor((m - 1 + n) / 12);
-    return { nro: n + 1, tipo: "Cuota", fecha: `${anio}-${pad(mes)}-30`.replace("-02-30", "-02-28"), cuota: capital, interes, total: capital + interes, saldo, estado: n < pagadas ? "Pagada" : "Pendiente" };
-  });
-}
-
-export const CREDITOS_ESTUDIO: ICreditoEstudio[] = ACTIVOS.slice(10, 22).map((e, k) => {
-  const valor = [3_800_000, 5_200_000, 2_400_000, 7_600_000][k % 4]!;
-  const plazo = [12, 18, 24][k % 3]!;
-  const fechaInicio = `2026-${pad((k % 9) + 1)}-30`;
-  const cuotas = amortizar(valor, 0.9, plazo, fechaInicio, Math.min(plazo, 12 - (k % 9)));
-  const saldo = cuotas.filter((c) => c.estado === "Pendiente").reduce((s, c) => s + c.cuota, 0);
-  return {
-    id: 300 + k,
-    empleadoId: e.id,
-    cedula: e.cedula,
-    nombre: e.nombre,
-    programa: ["Especialización en gerencia en salud", "Tecnología en regencia de farmacia", "Maestría en educación", "Profesional en enfermería"][k % 4]!,
-    valor,
-    tasa: 0.9,
-    plazo,
-    fechaInicio,
-    frecuencia: "Mensual",
-    saldo,
-    estado: saldo === 0 ? "Pagado" : "Vigente",
-    cuotas,
-  };
-});
 
 /** Costo total de nómina por mes (devengado de ambas quincenas). */
 export const COSTO_MENSUAL = Array.from({ length: 12 }, (_, i) => {

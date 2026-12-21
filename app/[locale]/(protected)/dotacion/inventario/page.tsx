@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getArticulosDotacion, getSaldosDotacion, type ISaldoArticulo } from "@/server/domains/dotacion/inventario";
@@ -19,5 +20,5 @@ export default async function InventarioDotacionPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="el inventario de dotación" detalle={(e as Error).message} />;
   }
-  return <InventarioDotacionManager saldos={saldos} articulos={articulos} proveedores={proveedores.filter((p) => p.estado !== "I").map((p) => String(p.nombre))} />;
+  return <InventarioDotacionManager demo={modoDemo()} saldos={saldos} articulos={articulos} proveedores={proveedores.filter((p) => p.estado !== "I").map((p) => String(p.nombre))} />;
 }

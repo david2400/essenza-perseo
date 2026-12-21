@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getPagosTesoreria, type IPagoTesoreria } from "@/server/domains/servicios/tesoreria";
@@ -18,5 +19,5 @@ export default async function PagosTesoreriaPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los pagos por tesorería" detalle={(e as Error).message} />;
   }
-  return <PagosTesoreriaManager initialData={pagos} empleados={empleados.filter((e) => e.estado === "Activo")} />;
+  return <PagosTesoreriaManager demo={modoDemo()} initialData={pagos} empleados={empleados.filter((e) => e.estado === "Activo")} />;
 }

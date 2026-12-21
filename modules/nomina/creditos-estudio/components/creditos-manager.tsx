@@ -1,147 +1,105 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlinePlus } from "react-icons/hi2";
-import { Boton, CeldaPie, Campo, Datos, Entrada, Formulario, GrillaKpi, Kpi, Pagina, PanelLateral, Persona, Pill, Progreso, Selector, Tabla, Tarjeta, cop, fecha, pct, type Columna } from "@/components/perseo";
-import type { IEmpleado } from "@/server/domains/gestion-humana/empleados/types";
-import { crearCreditoEstudioServerAction } from "@/app/[locale]/(protected)/nomina/creditos-estudio/actions";
+import { HiOutlineAcademicCap, HiOutlineBanknotes, HiOutlineCalendarDays, HiOutlineScale } from "react-icons/hi2";
+import { Aviso, Datos, Entrada, GrillaKpi, Kpi, Pagina, Pill, Tabla, Tarjeta, cop, fecha, type Columna } from "@/components/perseo";
+import { estadoCreditoEmpleadoServerAction } from "@/app/[locale]/(protected)/nomina/creditos-estudio/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
-import type { ICreditoEstudio } from "../models/credito.interface";
+import { DetalleCredito } from "./detalle-credito";
+import { MODALIDADES, NuevoCredito } from "./nuevo-credito";
+import type { ICreditoActivo, IEmpleadoCredito, IEstadoCreditoEmpleado, ITipoCreditoEstudio } from "../models/credito.interface";
 
-/** Créditos de estudio de los funcionarios con su tabla de amortización. */
-export function CreditosManager({ initialData, empleados }: { initialData: ICreditoEstudio[]; empleados: IEmpleado[] }) {
-  const [filas, setFilas] = React.useState(initialData);
-  const [selId, setSelId] = React.useState<number | null>(initialData[0]?.id ?? null);
-  const [nuevo, setNuevo] = React.useState(false);
-  const sel = filas.find((c) => c.id === selId) ?? null;
+const etiqueta = (e: IEmpleadoCredito) => `${e.cedula} · ${e.nombre}`;
 
-  const crear = async (ev: React.FormEvent<HTMLFormElement>) => {
-    ev.preventDefault();
-    const f = new FormData(ev.currentTarget);
-    const v = (k: string) => String(f.get(k) ?? "");
-    const r = await ejecutarAccion(
-      () =>
-        crearCreditoEstudioServerAction({
-          empleadoId: Number(v("empleadoId")),
-          programa: v("programa"),
-          valor: Number(v("valor")),
-          tasa: Number(v("tasa")),
-          plazo: Number(v("plazo")),
-          fechaInicio: v("fechaInicio"),
-          frecuencia: v("frecuencia") as ICreditoEstudio["frecuencia"],
-        }),
-      "Crédito de estudio creado.",
-    );
-    if (r) {
-      setFilas((fs) => [r, ...fs]);
-      setSelId(r.id);
-      setNuevo(false);
+/**
+ * Créditos de estudio (CreditoEstudio_view.php): se busca el funcionario, se revisa su contrato y capacidad de pago,
+ * sus créditos vigentes (con abonos y anulación) y se liquida y guarda un crédito nuevo.
+ */
+export function CreditosManager({ demo = true, tipos, empleados }: { demo?: boolean; tipos: ITipoCreditoEstudio[]; empleados: IEmpleadoCredito[] }) {
+  const [texto, setTexto] = React.useState("");
+  const [empleado, setEmpleado] = React.useState<IEmpleadoCredito | null>(null);
+  const [estado, setEstado] = React.useState<IEstadoCreditoEmpleado | null>(null);
+  const [cargando, setCargando] = React.useState(false);
+  const [sel, setSel] = React.useState<ICreditoActivo | null>(null);
+
+  const cargar = React.useCallback(async (e: IEmpleadoCredito | null) => {
+    setEstado(null);
+    setSel(null);
+    if (!e) return;
+    setCargando(true);
+    setEstado(await ejecutarAccion(() => estadoCreditoEmpleadoServerAction(e.id)));
+    setCargando(false);
+  }, []);
+
+  const elegir = (v: string) => {
+    setTexto(v);
+    const e = empleados.find((x) => etiqueta(x) === v || x.cedula === v.trim()) ?? null;
+    if (e?.id !== empleado?.id) {
+      setEmpleado(e);
+      void cargar(e);
     }
   };
 
-  const columnas: Columna<ICreditoEstudio>[] = [
-    { id: "n", titulo: "Funcionario", valor: (c) => `${c.nombre} ${c.cedula}`, celda: (c) => <Persona nombre={c.nombre} detalle={c.programa} />, fija: true },
-    { id: "v", titulo: "Valor", valor: (c) => c.valor, celda: (c) => cop(c.valor), alinear: "der" },
-    { id: "p", titulo: "Plazo", valor: (c) => c.plazo, celda: (c) => `${c.plazo} cuotas`, alinear: "der" },
-    { id: "s", titulo: "Saldo", valor: (c) => c.saldo, celda: (c) => cop(c.saldo), alinear: "der" },
-    { id: "a", titulo: "Avance", valor: (c) => 1 - c.saldo / c.valor, celda: (c) => <Progreso valor={(1 - c.saldo / c.valor) * 100} tono='exito' />, ancho: "10rem" },
-    { id: "e", titulo: "Estado", valor: (c) => c.estado, celda: (c) => <Pill tono={c.estado === "Vigente" ? "info" : "exito"}>{c.estado}</Pill> },
+  const columnas: Columna<ICreditoActivo>[] = [
+    { id: "id", titulo: "Crédito", valor: (c) => c.creditoId, celda: (c) => <span className='font-medium'>#{c.creditoId}</span> },
+    { id: "tipo", titulo: "Tipo", valor: (c) => c.tipo },
+    { id: "fecha", titulo: "Solicitud", valor: (c) => c.fechaSolicitud, celda: (c) => fecha(c.fechaSolicitud) },
+    { id: "mod", titulo: "Modalidad", valor: (c) => MODALIDADES.find((m) => m.valor === c.modalidad)?.texto ?? c.modalidad },
+    { id: "cuotas", titulo: "Cuotas salario", valor: (c) => `${c.cuotasSalarioPagadas}/${c.cuotasSalario ?? 0}`, alinear: "centro" },
+    { id: "nomina", titulo: "Descontado", valor: (c) => c.descontadoNomina, celda: (c) => cop(c.descontadoNomina), alinear: "der" },
+    { id: "abonos", titulo: "Abonos", valor: (c) => c.abonosTesoreria, celda: (c) => cop(c.abonosTesoreria), alinear: "der" },
+    { id: "saldo", titulo: "Saldo", valor: (c) => c.saldo, celda: (c) => <span className='font-semibold'>{cop(c.saldo)}</span>, alinear: "der" },
+    { id: "anulable", titulo: "", valor: (c) => (c.cancelable ? "Anulable" : ""), celda: (c) => (c.cancelable ? <Pill tono='info'>Anulable</Pill> : null) },
   ];
-  const vigentes = filas.filter((c) => c.estado === "Vigente");
 
   return (
-    <Pagina
-      eyebrow='Movimientos de nómina'
-      titulo='Créditos de estudio'
-      descripcion='Créditos otorgados a funcionarios para estudios, descontados por nómina según su plan de pagos.'
-      demo
-      acciones={
-        <Boton variante='primario' icono={HiOutlinePlus} onClick={() => setNuevo(true)}>
-          Nuevo crédito
-        </Boton>
-      }>
-      <GrillaKpi columnas={3}>
-        <Kpi etiqueta='Créditos vigentes' valor={vigentes.length} />
-        <Kpi etiqueta='Valor desembolsado' valor={cop(filas.reduce((s, c) => s + c.valor, 0))} tono='info' />
-        <Kpi etiqueta='Saldo por cobrar' valor={cop(vigentes.reduce((s, c) => s + c.saldo, 0))} tono='advertencia' />
-      </GrillaKpi>
-      <Tarjeta>
-        <Tabla columnas={columnas} filas={filas} clave={(c) => c.id} seleccionada={selId} alSeleccionar={(c) => setSelId(c.id)} buscar='Buscar funcionario' exportar='creditos-estudio' />
+    <Pagina eyebrow='Nómina' titulo='Créditos de estudio' descripcion='Solicitud, liquidación, abonos y anulación de créditos de estudio de los funcionarios.' demo={demo}>
+      <Tarjeta titulo='Funcionario'>
+        <Entrada list='creditos-empleados' placeholder='Cédula o nombre' value={texto} onChange={(e) => elegir(e.target.value)} className='max-w-xl' aria-label='Buscar funcionario' />
+        <datalist id='creditos-empleados'>
+          {empleados.map((e) => (
+            <option key={e.id} value={etiqueta(e)} />
+          ))}
+        </datalist>
+        {cargando ? <p className='mt-3 text-sm text-muted-foreground'>Consultando el funcionario…</p> : null}
       </Tarjeta>
-      {sel ? (
-        <Tarjeta titulo={`Liquidación del crédito · ${sel.nombre}`} descripcion={sel.programa}>
-          <div className='flex flex-col gap-5'>
+
+      {!empleado && !cargando ? (
+        <Aviso tono='info' icono={HiOutlineAcademicCap} titulo='Seleccione un funcionario'>
+          Busque por cédula o nombre para ver su capacidad de pago y sus créditos vigentes.
+        </Aviso>
+      ) : null}
+
+      {estado ? (
+        <>
+          <GrillaKpi columnas={4}>
+            <Kpi etiqueta='Salario' valor={cop(estado.salario)} icono={HiOutlineBanknotes} />
+            <Kpi etiqueta='Capacidad de pago' valor={cop(estado.capacidadPago)} icono={HiOutlineScale} tono={estado.capacidadPago > 0 ? "exito" : "peligro"} detalle='Por cuota de salario' />
+            <Kpi etiqueta='Tope del crédito' valor={cop(estado.salarioMinimo * 5)} detalle={`5 SMMLV (${cop(estado.salarioMinimo)})`} icono={HiOutlineAcademicCap} />
+            <Kpi etiqueta='Próxima nómina' valor={fecha(estado.proximaNomina)} detalle={`Última: ${fecha(estado.ultimaNomina)}`} icono={HiOutlineCalendarDays} />
+          </GrillaKpi>
+
+          <Tarjeta titulo={estado.nombre} descripcion={`C.C. ${estado.cedula}`}>
             <Datos
               columnas={4}
               items={[
-                { etiqueta: "Valor del crédito", valor: cop(sel.valor) },
-                { etiqueta: "Tasa de interés", valor: `${pct(sel.tasa)} mensual` },
-                { etiqueta: "Plazo", valor: `${sel.plazo} cuotas ${sel.frecuencia.toLowerCase()}es` },
-                { etiqueta: "Fecha de inicio", valor: fecha(sel.fechaInicio) },
+                { etiqueta: "Tipo de contrato", valor: estado.tipoContrato || "—" },
+                { etiqueta: "Jornada", valor: estado.jornada || "—" },
+                { etiqueta: "Inicio del contrato", valor: fecha(estado.inicioContrato) },
+                { etiqueta: "Fin del contrato", valor: fecha(estado.finContrato) },
               ]}
             />
-            <Tabla
-              densa
-              porPagina={12}
-              filas={sel.cuotas}
-              clave={(q) => q.nro}
-              exportar={`credito-${sel.id}`}
-              columnas={[
-                { id: "n", titulo: "Nro.", valor: (q) => q.nro, alinear: "der", ancho: "4rem" },
-                { id: "t", titulo: "Tipo", valor: (q) => q.tipo },
-                { id: "f", titulo: "Fecha", valor: (q) => q.fecha, celda: (q) => fecha(q.fecha) },
-                { id: "c", titulo: "Capital", valor: (q) => q.cuota, celda: (q) => cop(q.cuota), alinear: "der" },
-                { id: "i", titulo: "Interés", valor: (q) => q.interes, celda: (q) => cop(q.interes), alinear: "der" },
-                { id: "tt", titulo: "Total a pagar", valor: (q) => q.total, celda: (q) => cop(q.total), alinear: "der" },
-                { id: "s", titulo: "Saldo", valor: (q) => q.saldo, celda: (q) => cop(q.saldo), alinear: "der" },
-                { id: "e", titulo: "Estado", valor: (q) => q.estado, celda: (q) => <Pill tono={q.estado === "Pagada" ? "exito" : "neutro"}>{q.estado}</Pill> },
-              ]}
-              pie={
-                <tr>
-                  <CeldaPie colSpan={3}>Totales</CeldaPie>
-                  <CeldaPie alinear='der'>{cop(sel.cuotas.reduce((s, q) => s + q.cuota, 0))}</CeldaPie>
-                  <CeldaPie alinear='der'>{cop(sel.cuotas.reduce((s, q) => s + q.interes, 0))}</CeldaPie>
-                  <CeldaPie alinear='der'>{cop(sel.cuotas.reduce((s, q) => s + q.total, 0))}</CeldaPie>
-                  <CeldaPie colSpan={2} />
-                </tr>
-              }
-            />
-          </div>
-        </Tarjeta>
+          </Tarjeta>
+
+          <Tarjeta titulo='Créditos vigentes' descripcion='Seleccione un crédito para ver sus cuotas, registrar un abono o anularlo.' sinPadding>
+            <Tabla columnas={columnas} filas={estado.creditos} clave={(c) => c.creditoId} alSeleccionar={setSel} seleccionada={sel?.creditoId ?? null} vacio='El funcionario no tiene créditos vigentes.' />
+          </Tarjeta>
+
+          <NuevoCredito key={estado.empleadoId} estado={estado} tipos={tipos} alGuardar={() => void cargar(empleado)} />
+        </>
       ) : null}
-      <PanelLateral abierto={nuevo} alCambiar={setNuevo} titulo='Nuevo crédito de estudio'>
-        <form onSubmit={crear}>
-          <Formulario columnas={1}>
-            <Campo etiqueta='Funcionario' requerido>
-              <Selector name='empleadoId' required vacio='Seleccione…' opciones={empleados.map((e) => ({ valor: String(e.id), texto: `${e.nombre} · ${e.cedula}` }))} />
-            </Campo>
-            <Campo etiqueta='Programa de estudio' requerido>
-              <Entrada name='programa' required />
-            </Campo>
-            <Campo etiqueta='Valor del crédito' requerido>
-              <Entrada name='valor' type='number' min={1} step={1000} required />
-            </Campo>
-            <Campo etiqueta='Tasa de interés mensual (%)' requerido>
-              <Entrada name='tasa' type='number' min={0} step={0.01} defaultValue={0.9} required />
-            </Campo>
-            <Campo etiqueta='Plazo (cuotas)' requerido>
-              <Entrada name='plazo' type='number' min={1} defaultValue={12} required />
-            </Campo>
-            <Campo etiqueta='Fecha de inicio' requerido>
-              <Entrada name='fechaInicio' type='date' defaultValue='2027-01-30' required />
-            </Campo>
-            <Campo etiqueta='Frecuencia'>
-              <Selector name='frecuencia' opciones={["Mensual", "Quincenal"]} />
-            </Campo>
-          </Formulario>
-          <div className='mt-5 flex justify-end gap-2'>
-            <Boton onClick={() => setNuevo(false)}>Cancelar</Boton>
-            <Boton type='submit' variante='primario'>
-              Crear crédito
-            </Boton>
-          </div>
-        </form>
-      </PanelLateral>
+
+      <DetalleCredito credito={sel} alCerrar={() => setSel(null)} alCambiar={() => void cargar(empleado)} />
     </Pagina>
   );
 }

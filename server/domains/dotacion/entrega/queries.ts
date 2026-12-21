@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { entregaDotacionRepository } from "./repository";
+import { entregaRepository } from "./repository";
 
-export const getEntregasDotacion = cache(() => entregaDotacionRepository.list());
-export const getContabilizacionDotacion = cache((anio: number, mes: number) => entregaDotacionRepository.contabilizacion(anio, mes));
+export const getPaquetesDotacion = cache(() => entregaRepository.paquetes());
+export const getEntregasDotacion = cache(() => entregaRepository.entregas());

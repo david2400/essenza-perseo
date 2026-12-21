@@ -1,1 +1,13 @@
-export type { IRetroactivoFila, IRetroactivoForm } from "../types";
+export type {
+  BaseSalarioRetro,
+  CondicionRetro,
+  IConceptoEmpleadoRetro,
+  IConceptoRetro,
+  IEmpleadoRetro,
+  IEquivalenciaRetro,
+  IResultadoRetro,
+  IResumenConceptoRetro,
+  ISimulacionRetro,
+  ISolicitudRetro,
+  TipoAumentoRetro,
+} from "../types";

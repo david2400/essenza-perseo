@@ -1,1 +1,1 @@
-export type { IBorradorPila, IRegistroAporte } from "@/server/domains/seguridad-social/types";
+export type { IBorradorAporte, IEmpleadoPila, ILineaPila, IRevisionBorradores } from "@/server/domains/seguridad-social/types";
