@@ -3,18 +3,18 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
-import { getEmpleados, type IEmpleado } from "@/server/domains/gestion-humana/empleados";
+import { getEmpleadosResumen, type IEmpleadoResumen, recortarEmpleados, CAMPOS_BUSQUEDA } from "@/server/domains/gestion-humana/empleados";
 import { CertificadoRetencionManager } from "@/modules/informes/retencion";
 
 export const metadata: Metadata = { title: "Retención y certificados" };
 
 export default async function CertificadoRetencionPage() {
-  let empleados: IEmpleado[];
+  let empleados: IEmpleadoResumen[];
   try {
-    empleados = await getEmpleados();
+    empleados = await getEmpleadosResumen();
   } catch (e) {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los empleados" detalle={(e as Error).message} />;
   }
-  return <CertificadoRetencionManager empleados={empleados} />;
+  return <CertificadoRetencionManager empleados={recortarEmpleados(empleados, CAMPOS_BUSQUEDA)} />;
 }

@@ -3,30 +3,18 @@
 import * as React from "react";
 import { BiBuildings, BiCheck } from "react-icons/bi";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@repo/ui/menu/scenes/dropdown-menu";
-import { cambiarContexto, contextoActual, listarContextos, type IContexto } from "@/server/domains/auth/contexto";
+import { cambiarContexto, type IContexto } from "@/server/domains/auth/contexto";
 
 /**
  * Empresas/aplicaciones del usuario dentro del menu de la cuenta. Elegir otra pide a
  * access_control un token para ese contexto (sin volver a pedir la contraseña). Solo
- * aparece con login OIDC y cuando hay mas de un contexto.
+ * aparece con login OIDC y cuando hay mas de un contexto. Los datos llegan del layout
+ * del servidor (antes se pedian con dos Server Actions al hidratar).
  */
-export function ContextoMenu() {
-  const [contextos, setContextos] = React.useState<IContexto[]>([]);
-  const [actual, setActual] = React.useState<number | null>(null);
+export function ContextoMenu({ contextos: pendientes, actual }: { contextos: Promise<IContexto[]>; actual: number | null }) {
+  // La promesa la crea el layout del servidor; normalmente ya está resuelta al abrir el menú.
+  const contextos = React.use(pendientes);
   const [cambiando, startTransition] = React.useTransition();
-
-  React.useEffect(() => {
-    let vivo = true;
-    Promise.all([listarContextos(), contextoActual()]).then(([lista, id]) => {
-      if (vivo) {
-        setContextos(lista);
-        setActual(id);
-      }
-    });
-    return () => {
-      vivo = false;
-    };
-  }, []);
 
   if (contextos.length < 2) return null;
 

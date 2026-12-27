@@ -1,1 +1,1 @@
-export type { IConteo, IEstadisticaFuncionarios } from "@/server/domains/informes/types";
+export type { IFiltroDetalleEstadistica, IParametrosEstadistica, ITablaReporte } from "@/server/domains/informes/reportes/types";

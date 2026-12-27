@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { getParametrosRetencion, getRangosRetencion, type IParametrosRetencion, type IRangoRetencion } from "@/server/domains/retencion/parametros";
 import { ParametrosRetencionManager } from "@/modules/retencion/parametros";
 
@@ -17,5 +18,5 @@ export default async function ParametrosRetencionPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los parámetros de retención" detalle={(e as Error).message} />;
   }
-  return <ParametrosRetencionManager parametros={parametros} rangos={rangos} />;
+  return <ParametrosRetencionManager demo={modoDemo()} parametros={parametros} rangos={rangos} />;
 }

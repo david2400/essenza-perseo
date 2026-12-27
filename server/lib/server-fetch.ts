@@ -2,6 +2,7 @@ import 'server-only';
 
 import { cookies, headers as nextHeaders } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { revalidateTag } from 'next/cache';
 import { env } from './env';
 import { COOKIE_ULTIMA_RUTA, rutaRetornoSegura } from './ruta-retorno';
 import { ServerApiError, type ServerFetchOptions } from './types';
@@ -398,25 +399,54 @@ export function rutaPerseo(path: string): string {
     : `${PERSEO_PREFIX}${conBarra}`;
 }
 
+/**
+ * Etiqueta de caché de un catálogo de perseo_java: "/catalogs/areas/5?x=1" -> "perseo:/catalogs/areas".
+ * null si la ruta no es de /catalogs (esas no se cachean entre peticiones).
+ */
+export function etiquetaCatalogo(path: string): string | null {
+  const limpia = (path.split('?')[0] ?? '').replace(/^\/api(?=\/)/, '');
+  const m = limpia.match(/^\/catalogs\/[^/]+/);
+  return m ? `perseo:${m[0]}` : null;
+}
+
+/**
+ * Tras crear, editar o borrar en /catalogs se invalida la caché de lectura de ese catálogo
+ * (ver listaCruda en perseo-catalogos.ts), para todos los usuarios. Fuera de una Server Action
+ * o Route Handler revalidateTag no aplica; ese error se ignora.
+ */
+async function conInvalidacion<T>(path: string, peticion: Promise<T>): Promise<T> {
+  const r = await peticion;
+  const etiqueta = etiquetaCatalogo(path);
+  if (etiqueta) {
+    try {
+      revalidateTag(etiqueta);
+    } catch {
+      // Render de un Server Component: no hay caché que invalidar desde aquí.
+    }
+  }
+  return r;
+}
+
 export const perseoFetch = {
   get<T>(path: string, opts?: ServerFetchOptions & { params?: Record<string, unknown> }) {
     return serverRequest<T>('GET', rutaPerseo(path), { ...opts, baseUrl: env.perseoBaseUrl });
   },
 
   post<T>(path: string, body?: unknown, opts?: ServerFetchOptions) {
-    return serverRequest<T>('POST', rutaPerseo(path), { ...opts, body, baseUrl: env.perseoBaseUrl });
+    return conInvalidacion(path, serverRequest<T>('POST', rutaPerseo(path), { ...opts, body, baseUrl: env.perseoBaseUrl }));
   },
 
   put<T>(path: string, body?: unknown, opts?: ServerFetchOptions) {
-    return serverRequest<T>('PUT', rutaPerseo(path), { ...opts, body, baseUrl: env.perseoBaseUrl });
+    return conInvalidacion(path, serverRequest<T>('PUT', rutaPerseo(path), { ...opts, body, baseUrl: env.perseoBaseUrl }));
   },
 
   patch<T>(path: string, body?: unknown, opts?: ServerFetchOptions) {
-    return serverRequest<T>('PATCH', rutaPerseo(path), { ...opts, body, baseUrl: env.perseoBaseUrl });
+    return conInvalidacion(path, serverRequest<T>('PATCH', rutaPerseo(path), { ...opts, body, baseUrl: env.perseoBaseUrl }));
   },
 
-  delete<T>(path: string, opts?: ServerFetchOptions) {
-    return serverRequest<T>('DELETE', rutaPerseo(path), { ...opts, baseUrl: env.perseoBaseUrl });
+  /** `body` opcional: algunos DELETE de perseo_java reciben la lista de ids en el cuerpo. */
+  delete<T>(path: string, opts?: ServerFetchOptions & { body?: unknown }) {
+    return conInvalidacion(path, serverRequest<T>('DELETE', rutaPerseo(path), { ...opts, baseUrl: env.perseoBaseUrl }));
   },
 } as const;
 

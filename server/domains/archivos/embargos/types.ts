@@ -1,1 +1,1 @@
-export type { IEmbargoPlano } from "../types";
+export type { IEmbargoPlano, IPlanoEmbargos } from "../types";

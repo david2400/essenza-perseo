@@ -14,7 +14,7 @@ import {
 import { Avatar, AvatarFallback } from "@repo/ui/avatar/scenes/avatar";
 import { Link } from "@/shared/i18n/routing";
 import { ContextoMenu } from "./contexto-menu";
-import { cerrarSesion, usuarioActual, type IUsuarioActual } from "@/server/domains/auth/contexto";
+import { cerrarSesion, type IContexto, type IUsuarioActual } from "@/server/domains/auth/contexto";
 import { Breadcrumbs, Buscador, Logo, SidebarContent } from "@/modules/navegacion";
 
 // El menu (rutas, iconos y textos) vive en shared/navegacion.ts: lo usan la barra lateral,
@@ -27,21 +27,15 @@ function iniciales(nombre: string) {
   return (partes[0] ?? "?").slice(0, 2).toUpperCase();
 }
 
-function ProfileMenu() {
-  const [usuario, setUsuario] = React.useState<IUsuarioActual | null>(null);
-  const [saliendo, startSalir] = React.useTransition();
+/** Datos de la cuenta que resuelve el layout del servidor (ver components/layout). */
+export interface CuentaProps {
+  usuario: IUsuarioActual | null;
+  contextos: Promise<IContexto[]>;
+  contextoId: number | null;
+}
 
-  React.useEffect(() => {
-    let vivo = true;
-    usuarioActual()
-      .then((u) => {
-        if (vivo) setUsuario(u);
-      })
-      .catch(() => undefined);
-    return () => {
-      vivo = false;
-    };
-  }, []);
+function ProfileMenu({ usuario, contextos, contextoId }: CuentaProps) {
+  const [saliendo, startSalir] = React.useTransition();
 
   const nombre = usuario?.nombre ?? "Usuario";
   const contexto = [usuario?.empresa, usuario?.aplicacion].filter(Boolean).join(" · ");
@@ -88,7 +82,9 @@ function ProfileMenu() {
           </div>
         ) : null}
         <DropdownMenuSeparator className='my-2' />
-        <ContextoMenu />
+        <React.Suspense fallback={null}>
+          <ContextoMenu contextos={contextos} actual={contextoId} />
+        </React.Suspense>
         <DropdownMenuItem
           className='rounded-lg px-3 py-2 text-sm text-destructive focus:text-destructive'
           disabled={saliendo}
@@ -110,7 +106,7 @@ function ProfileMenu() {
  * principal vive en la barra lateral (`Sidebar`); en pantallas pequeñas se abre
  * como cajón con el mismo contenido.
  */
-export function Nav() {
+export function Nav(cuenta: CuentaProps) {
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
 
   return (
@@ -142,7 +138,7 @@ export function Nav() {
         <div className='flex-1 sm:hidden' />
         <Buscador className='hidden md:block md:w-72 lg:w-80' />
 
-        <ProfileMenu />
+        <ProfileMenu {...cuenta} />
       </div>
 
       <MenuModal

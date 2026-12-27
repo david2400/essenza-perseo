@@ -1,1 +1,1 @@
-export type { IEmbargoPlano } from "@/server/domains/archivos/types";
+export type { IPlanoEmbargos } from "@/server/domains/archivos/types";

@@ -53,12 +53,21 @@ export const anticipoPerseo = {
       payment_date: a.fechaPago,
       severance: a.cesantias,
       interest: a.intereses,
-      garnished_severance: 0,
-      garnished_interest: 0,
+      garnished_severance: a.embargoCesantias,
+      garnished_interest: a.embargoIntereses,
       observation: a.observacion || null,
       memorandum: a.memorando || null,
     });
     return n(r.control_id);
+  },
+  /** Variables de la plantilla 8 (memorando); el HTML de la plantilla no está en perseo_java. */
+  async memorando(empleadoId: number, motivo: string, valor: number): Promise<Record<string, string>> {
+    const q = new URLSearchParams({ reason: motivo, value: String(valor) });
+    return perseoFetch.get<Record<string, string>>(`${P}/${empleadoId}/memo?${q.toString()}`);
+  },
+  /** Variables de la plantilla 5 (liquidación del anticipo). */
+  async impresion(empleadoId: number, controlId: number): Promise<Record<string, string>> {
+    return perseoFetch.get<Record<string, string>>(`${P}/${empleadoId}/${controlId}/print`);
   },
   async anular(empleadoId: number, controlId: number): Promise<void> {
     await perseoFetch.delete(`${P}/${empleadoId}/${controlId}`);

@@ -2,8 +2,10 @@ import "server-only";
 
 import { cache } from "react";
 import { accessControlFetch, perseoFetch } from "@/server/lib/server-fetch";
-import { idDe, listaCruda, nombreDe, txt, type Dto } from "@/server/lib/perseo-catalogos";
+import { idDe, indiceDe, listaCruda, nombreDe, txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { ServerApiError } from "@/server/lib/types";
+import { clientesPorId } from "@/server/lib/personas";
+import type { IEmpleadoResumen } from "./lista";
 import type { IAntecedente, IEmpleado, IEmpleadoForm, IEstudio, IHabito, IHojaVida, IPersonaACargo } from "./types";
 
 /**
@@ -92,7 +94,7 @@ async function aEmpleado(e: Dto, contrato: Dto | undefined, persona: Cliente | u
     arl: "",
     riesgoArl: 0,
     caja: "",
-    banco: await nombreDe("/catalogs/banks", (await listaCruda("/catalogs/banks")).find((b) => b.code === e.bank_code)?.id),
+    banco: txt((await indiceDe("/catalogs/banks", "code")).get(e.bank_code)?.name),
     cuenta: txt(e.bank_account_number),
     tipoEmpleado: TIPO[txt(perfil.employee_type)] ?? "Planta",
     estadoCivil: "",
@@ -102,7 +104,65 @@ async function aEmpleado(e: Dto, contrato: Dto | undefined, persona: Cliente | u
 
 const enteros = (r: Dto[]) => new Map<number, Dto[]>(r.reduce((m, c) => m.set(c.employee_id as number, [...(m.get(c.employee_id as number) ?? []), c]), new Map<number, Dto[]>()));
 
+interface PaginaResumen {
+  items: Dto[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+const TAMANO_RESUMEN = 200; // máximo de /payroll/employees/summary
+function aResumen(e: Dto, persona: Cliente | undefined): IEmpleadoResumen {
+  const c = (e.contract ?? null) as Dto | null;
+  const nombre = unir(persona?.first_name, persona?.second_name, persona?.first_last_name, persona?.second_last_name);
+  return {
+    id: e.id as number,
+    cedula: txt(e.document_number),
+    tipoDocumento: txt(e.document_type) as IEmpleado["tipoDocumento"],
+    nombre: nombre || `Persona ${txt(e.external_person_ref)}`,
+    estado: ESTADO[txt(e.status)] ?? "Inactivo",
+    cargo: txt(c?.job_position),
+    tipoContrato: txt(c?.contract_type),
+    fechaIngreso: fecha(e.hire_date),
+    salario: Number(c?.salary ?? 0),
+    unidad: txt(c?.business_unit),
+    eps: txt(c?.eps),
+    arl: txt(c?.arl),
+  };
+}
+
 export const empleadoPerseo = {
+  /**
+   * Lista liviana para buscadores y selectores: GET /payroll/employees/summary (paginado, ya
+   * con el contrato vigente, EPS y ARL) + GET /clients?ids= solo de esas personas. Reemplaza el
+   * cruce de /payroll/employees + /payroll/contracts + todas las personas de access_control +
+   * catálogos. Si perseo_java aún no tiene el endpoint, cae a la lista completa de siempre.
+   */
+  async resumen(): Promise<IEmpleadoResumen[]> {
+    let items: Dto[];
+    try {
+      items = [];
+      for (let page = 0; ; page++) {
+        const r = await perseoFetch.get<PaginaResumen>("/payroll/employees/summary", { params: { page, size: TAMANO_RESUMEN } });
+        items.push(...r.items);
+        if (r.items.length < TAMANO_RESUMEN || items.length >= r.total) break;
+      }
+    } catch (error) {
+      if (!(error instanceof ServerApiError) || error.status === 401 || error.status === 403) throw error;
+      console.warn(`[empleados] /payroll/employees/summary no disponible (${error.status}); se usa la lista completa.`);
+      return (await empleadoPerseo.list()).map((x) => ({
+        id: x.id, cedula: x.cedula, tipoDocumento: x.tipoDocumento, nombre: x.nombre, estado: x.estado, cargo: x.cargo,
+        tipoContrato: x.tipoContrato, fechaIngreso: x.fechaIngreso, salario: x.salario, unidad: x.unidad, eps: x.eps, arl: x.arl,
+      }));
+    }
+    const personas = await clientesPorId(items.map((e) => txt(e.external_person_ref)));
+    return items.map((e) => aResumen(e, personas.get(txt(e.external_person_ref))));
+  },
+
+  async guardarProfesiones(empleadoId: number, codigos: string[]): Promise<string[]> {
+    const r = await perseoFetch.put<{ profession_codes?: string[] }>(`/payroll/employees/${empleadoId}/professions`, { profession_codes: codigos });
+    return (r.profession_codes ?? []).map(String);
+  },
   async list(): Promise<IEmpleado[]> {
     const [empleados, contratos, personas] = await Promise.all([
       perseoFetch.get<Dto[]>("/payroll/employees"),
@@ -130,7 +190,7 @@ export const empleadoPerseo = {
     const afiliacion = Object.fromEntries(
       await Promise.all(Object.entries(AFILIACIONES).map(async ([campo, tipo]) => [campo, await nombreDe(ADMIN, af[tipo])])),
     ) as Record<keyof typeof AFILIACIONES, string>;
-    const centro = await nombreDe("/catalogs/cost-centers", (await listaCruda("/catalogs/cost-centers")).find((c) => c.code === perfil.operation_center_code)?.id, "code");
+    const centro = txt((await indiceDe("/catalogs/cost-centers", "code")).get(perfil.operation_center_code)?.code);
     return {
       ...base,
       ...afiliacion,

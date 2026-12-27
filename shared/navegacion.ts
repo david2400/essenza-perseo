@@ -84,6 +84,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: "Liquidación", href: "/nomina/liquidacion" },
       { label: "Simulador de liquidación", href: "/nomina/simulador" },
       { label: "Créditos de estudio", href: "/nomina/creditos-estudio" },
+      { label: "Préstamos", href: "/nomina/prestamos" },
       { label: "Cartera de incapacidades", href: "/nomina/incapacidades" },
       { label: "Ajuste y retroactivo", href: "/nomina/retroactivo" },
       { label: "Equivalencias de retroactivo", href: "/nomina/equivalencias" },
@@ -98,6 +99,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: "Anticipos de cesantías", href: "/prestaciones/anticipos" },
       { label: "Primas y quinquenios", href: "/prestaciones/primas" },
       { label: "Programación de vacaciones", href: "/prestaciones/vacaciones" },
+      { label: "Saldos por contrato", href: "/prestaciones/saldos" },
     ],
   },
   {
@@ -167,7 +169,7 @@ export const NAV_ITEMS: NavItem[] = [
     descripcion: "Novedades, nómina, funcionarios, incapacidades y retención.",
     options: [
       { label: "Novedades", href: "/informes/novedades" },
-      { label: "Nómina por áreas", href: "/informes/nomina" },
+      { label: "Nómina", href: "/informes/nomina" },
       { label: "Funcionarios (005A)", href: "/informes/funcionarios" },
       { label: "Suplementarios", href: "/informes/suplementarios" },
       { label: "Incapacidades", href: "/informes/incapacidades" },
@@ -192,7 +194,7 @@ export const NAV_ITEMS: NavItem[] = [
     options: [
       { label: "Administradoras", href: "/tablas/administradoras" },
       { label: "Tablas básicas", href: "/tablas/basicas" },
-      { label: "Frecuencias y motivos de retiro", href: "/tablas/frecuencias" },
+      { label: "Frecuencias, periodos y motivos de retiro", href: "/tablas/frecuencias" },
       { label: "Ciudades y centros de trabajo", href: "/tablas/ciudades" },
       { label: "Centros de operación y costo", href: "/tablas/centros" },
     ],

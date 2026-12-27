@@ -1,1 +1,1 @@
-export type { IAccionContable, ILogContable } from "@/server/domains/archivos/types";
+export type { FuenteContable, IEncabezadoContable, ILineaContable, IMigracionSiesa, IResultadoContable, ITablaReporte } from "@/server/domains/archivos/types";

@@ -5,6 +5,7 @@ import { HiOutlineCheck } from "react-icons/hi2";
 import { cn } from "@repo/ui/utils";
 import { AreaTexto, Aviso, Boton, Campo, Casilla, Entrada, Formulario, Pestanas, Pill, Selector, Seccion, Tarjeta, cop, fecha } from "@/components/perseo";
 import type { IEmpleado } from "@/server/domains/gestion-humana/empleados/types";
+import type { CampoNovedad } from "@/server/domains/gestion-humana/empleados/lista";
 import { guardarNovedadServerAction } from "@/app/[locale]/(protected)/nomina/novedades/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { SelectorEmpleado, esHabil, finDiasHabiles, sumarDias, FESTIVOS } from "../../shared";
@@ -14,7 +15,7 @@ const HOY = "2026-12-14";
 const CIE10 = ["J06.9 Infección aguda vías respiratorias", "M54.5 Lumbago no especificado", "A09 Diarrea y gastroenteritis", "K29.7 Gastritis", "S93.4 Esguince de tobillo", "O80 Parto único espontáneo", "R51 Cefalea"];
 
 /** Formulario de ingreso de novedades: los campos cambian según la clase del concepto. */
-export function FormNovedad({ empleados, conceptos, alGuardar }: { empleados: IEmpleado[]; conceptos: IConceptoNomina[]; alGuardar: (n: INovedad) => void }) {
+export function FormNovedad({ empleados, conceptos, alGuardar }: { empleados: Pick<IEmpleado, CampoNovedad>[]; conceptos: IConceptoNomina[]; alGuardar: (n: INovedad) => void }) {
   const [empleadoId, setEmpleadoId] = React.useState("");
   const [conceptoId, setConceptoId] = React.useState("");
   const [inicio, setInicio] = React.useState(HOY);

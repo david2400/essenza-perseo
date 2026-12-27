@@ -71,10 +71,30 @@ export function Tabla<T>({
   const [orden, setOrden] = React.useState<{ id: string; asc: boolean } | null>(null);
   const [pagina, setPagina] = React.useState(0);
 
+  // El filtro trabaja con una copia diferida del texto: la escritura en el buscador se pinta de
+  // inmediato y React recalcula las filas cuando hay tiempo libre (tablas de miles de filas).
+  const qDiferida = React.useDeferredValue(q);
+
+  // Texto buscable de cada fila, normalizado una sola vez por cada cambio de `filas`/`columnas`
+  // (antes se normalizaba cada celda en cada pulsación). Las columnas se separan con \u0000 para
+  // que una búsqueda no pueda coincidir a caballo entre dos columnas: igual que el `.some()` anterior.
+  const textos = React.useMemo(
+    () =>
+      buscar
+        ? filas.map((f) =>
+            columnas
+              .filter((c) => c.valor)
+              .map((c) => normalizar(String(c.valor!(f) ?? "")))
+              .join("\u0000"),
+          )
+        : null,
+    [buscar, filas, columnas],
+  );
+
   const filtradas = React.useMemo(() => {
-    const t = normalizar(q.trim());
+    const t = normalizar(qDiferida.trim());
     let r = filas;
-    if (t) r = r.filter((f) => columnas.some((c) => c.valor && normalizar(String(c.valor(f) ?? "")).includes(t)));
+    if (t && textos) r = r.filter((_, i) => textos[i]!.includes(t));
     if (orden) {
       const col = columnas.find((c) => c.id === orden.id);
       if (col?.valor) {
@@ -87,7 +107,7 @@ export function Tabla<T>({
       }
     }
     return r;
-  }, [filas, q, orden, columnas]);
+  }, [filas, qDiferida, textos, orden, columnas]);
 
   React.useEffect(() => setPagina(0), [q, filas]);
 

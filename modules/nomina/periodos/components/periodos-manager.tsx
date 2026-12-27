@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlineArrowRight, HiOutlineNoSymbol } from "react-icons/hi2";
-import { Boton, Confirmar, Datos, GrillaKpi, Kpi, Pagina, Pasos, Pill, Selector, Tabla, Tarjeta, cop, fecha, num, type Columna, type Tono } from "@/components/perseo";
-import { anularPeriodoServerAction, avanzarPeriodoServerAction } from "@/app/[locale]/(protected)/nomina/periodos/actions";
+import { HiOutlineArrowRight, HiOutlineCalculator, HiOutlineNoSymbol } from "react-icons/hi2";
+import { Boton, CeldaPie, Confirmar, Datos, GrillaKpi, Kpi, Pagina, PanelLateral, Pasos, Pill, Selector, Tabla, Tarjeta, cop, fecha, num, type Columna, type Tono } from "@/components/perseo";
+import { anularPeriodoServerAction, avanzarPeriodoServerAction, vistaPreviaCalculoServerAction } from "@/app/[locale]/(protected)/nomina/periodos/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
-import { ACCION_PERIODO, FLUJO_PERIODO, type EstadoPeriodo, type IPeriodo } from "../models/periodo.interface";
+import { ACCION_PERIODO, FLUJO_PERIODO, type EstadoPeriodo, type IPeriodo, type IResultadoCalculo } from "../models/periodo.interface";
 
 export const TONO_PERIODO: Record<EstadoPeriodo, Tono> = {
   Abierto: "info",
@@ -19,7 +19,10 @@ export const TONO_PERIODO: Record<EstadoPeriodo, Tono> = {
 };
 
 /** Periodos de nómina y su máquina de estados (Abierto → Cerrado). */
-export function PeriodosManager({ demo = true, initialData }: { demo?: boolean; initialData: IPeriodo[] }) {
+export function PeriodosManager({ demo = true, initialData, nombres = {} }: { demo?: boolean; initialData: IPeriodo[]; nombres?: Record<number, string> }) {
+  const [previa, setPrevia] = React.useState<IResultadoCalculo[] | null>(null);
+  const [detalle, setDetalle] = React.useState<IResultadoCalculo | null>(null);
+  const [calculando, setCalculando] = React.useState(false);
   const [filas, setFilas] = React.useState(initialData);
   const [selId, setSelId] = React.useState<number | null>(initialData[0]?.id ?? null);
   const [estado, setEstado] = React.useState("");
@@ -63,6 +66,19 @@ export function PeriodosManager({ demo = true, initialData }: { demo?: boolean; 
                   Anular
                 </Boton>
               ) : null}
+              {!["Cerrado", "Anulado"].includes(sel.estado) ? (
+                <Boton
+                  icono={HiOutlineCalculator}
+                  disabled={calculando}
+                  onClick={async () => {
+                    setCalculando(true);
+                    const r = await ejecutarAccion(() => vistaPreviaCalculoServerAction(sel.id));
+                    setCalculando(false);
+                    if (r) setPrevia(r);
+                  }}>
+                  Vista previa del cálculo
+                </Boton>
+              ) : null}
               {ACCION_PERIODO[sel.estado] ? (
                 <Boton variante='primario' icono={HiOutlineArrowRight} onClick={avanzar}>
                   {ACCION_PERIODO[sel.estado]}
@@ -96,6 +112,67 @@ export function PeriodosManager({ demo = true, initialData }: { demo?: boolean; 
           barra={<Selector aria-label='Estado' className='w-40' value={estado} onChange={(e) => setEstado(e.target.value)} opciones={Object.keys(TONO_PERIODO)} vacio='Todos los estados' />}
         />
       </Tarjeta>
+      <PanelLateral
+        abierto={!!previa}
+        alCambiar={(v) => {
+          if (!v) {
+            setPrevia(null);
+            setDetalle(null);
+          }
+        }}
+        titulo={detalle ? `Cálculo · ${nombres[detalle.empleadoId] ?? `empleado ${detalle.empleadoId}`}` : `Vista previa del cálculo · ${sel?.nombre ?? ""}`}
+        descripcion='Cálculo en memoria: no guarda la liquidación ni cambia el estado del periodo.'
+        ancho='xl'>
+        {previa && !detalle ? (
+          <Tabla
+            densa
+            buscar
+            exportar='vista-previa-calculo'
+            clave={(c) => c.contratoId}
+            filas={previa}
+            alSeleccionar={setDetalle}
+            columnas={[
+              { id: "e", titulo: "Empleado", valor: (c) => nombres[c.empleadoId] ?? c.empleadoId },
+              { id: "d", titulo: "Devengado", valor: (c) => c.devengado, celda: (c) => cop(c.devengado), alinear: "der" },
+              { id: "x", titulo: "Deducciones", valor: (c) => c.deducciones, celda: (c) => cop(c.deducciones), alinear: "der" },
+              { id: "n", titulo: "Neto", valor: (c) => c.neto, celda: (c) => <span className='font-medium text-foreground'>{cop(c.neto)}</span>, alinear: "der" },
+              { id: "a", titulo: "Aportes empresa", valor: (c) => c.aportesEmpresa, celda: (c) => cop(c.aportesEmpresa), alinear: "der" },
+              { id: "p", titulo: "Provisiones", valor: (c) => c.provisiones, celda: (c) => cop(c.provisiones), alinear: "der" },
+            ]}
+            pie={
+              <tr>
+                <CeldaPie>{num(previa.length)} contrato(s)</CeldaPie>
+                <CeldaPie alinear='der'>{cop(previa.reduce((s, c) => s + c.devengado, 0))}</CeldaPie>
+                <CeldaPie alinear='der'>{cop(previa.reduce((s, c) => s + c.deducciones, 0))}</CeldaPie>
+                <CeldaPie alinear='der'>{cop(previa.reduce((s, c) => s + c.neto, 0))}</CeldaPie>
+                <CeldaPie alinear='der'>{cop(previa.reduce((s, c) => s + c.aportesEmpresa, 0))}</CeldaPie>
+                <CeldaPie alinear='der'>{cop(previa.reduce((s, c) => s + c.provisiones, 0))}</CeldaPie>
+              </tr>
+            }
+          />
+        ) : null}
+        {detalle ? (
+          <div className='space-y-3'>
+            <Boton tamano='sm' onClick={() => setDetalle(null)}>
+              Volver al listado
+            </Boton>
+            <Tabla
+              densa
+              clave={(l) => `${l.conceptoId}-${l.fase}-${l.referencia}`}
+              filas={detalle.lineas}
+              columnas={[
+                { id: "f", titulo: "Fase", valor: (l) => l.fase },
+                { id: "c", titulo: "Concepto", valor: (l) => l.concepto },
+                { id: "t", titulo: "Tipo", valor: (l) => l.tipo },
+                { id: "q", titulo: "Cantidad", valor: (l) => l.cantidad ?? "", alinear: "der" },
+                { id: "b", titulo: "Base", valor: (l) => l.base ?? "", celda: (l) => (l.base === null ? "—" : cop(l.base)), alinear: "der" },
+                { id: "r", titulo: "Tasa", valor: (l) => l.tasa ?? "", alinear: "der" },
+                { id: "v", titulo: "Valor", valor: (l) => l.valor, celda: (l) => cop(l.valor), alinear: "der" },
+              ]}
+            />
+          </div>
+        ) : null}
+      </PanelLateral>
       <Confirmar
         abierto={anular}
         alCambiar={setAnular}

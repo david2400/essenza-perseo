@@ -12,3 +12,12 @@ export async function guardarEmpleadoAction(datos: IEmpleadoForm, id?: number): 
     return handleError(error);
   }
 }
+
+/** Reemplaza las profesiones (códigos CUOC) del empleado: PUT `/payroll/employees/{id}/professions`. */
+export async function guardarProfesionesAction(empleadoId: number, codigos: string[]): Promise<ActionResult<string[]>> {
+  try {
+    return { success: true, data: await empleadoRepository.guardarProfesiones(empleadoId, codigos) };
+  } catch (error) {
+    return handleError(error);
+  }
+}

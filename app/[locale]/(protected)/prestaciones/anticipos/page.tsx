@@ -5,16 +5,16 @@ import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { getMotivosAnticipo, type IMotivoAnticipo } from "@/server/domains/prestaciones/anticipos";
-import { getEmpleados, type IEmpleado } from "@/server/domains/gestion-humana/empleados";
+import { getEmpleadosResumen, type IEmpleadoResumen } from "@/server/domains/gestion-humana/empleados";
 import { AnticiposManager } from "@/modules/prestaciones/anticipos";
 
 export const metadata: Metadata = { title: "Anticipos de cesantías" };
 
 export default async function AnticiposPage() {
   let motivos: IMotivoAnticipo[];
-  let empleados: IEmpleado[];
+  let empleados: IEmpleadoResumen[];
   try {
-    [motivos, empleados] = await Promise.all([getMotivosAnticipo(), getEmpleados()]);
+    [motivos, empleados] = await Promise.all([getMotivosAnticipo(), getEmpleadosResumen()]);
   } catch (e) {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los anticipos de cesantías" detalle={(e as Error).message} />;

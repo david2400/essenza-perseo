@@ -4,9 +4,9 @@ import { Pagina, Tarjeta, col, type Registro } from "@/components/perseo";
 import { CatalogoRemoto } from "@/modules/shared";
 
 /** Frecuencias de pago y motivos de retiro. */
-export function FrecuenciasManager({ datos, demo = true }: { datos: Record<"frecuencias" | "motivos-retiro", Registro[]>; demo?: boolean }) {
+export function FrecuenciasManager({ datos, demo = true }: { datos: Record<"frecuencias" | "motivos-retiro" | "tipos-periodo", Registro[]>; demo?: boolean }) {
   return (
-    <Pagina eyebrow='Tablas' titulo='Frecuencias de pago y motivos de retiro' demo={demo}>
+    <Pagina eyebrow='Tablas' titulo='Frecuencias, tipos de periodo y motivos de retiro' demo={demo}>
       <div className='grid gap-4 xl:grid-cols-2'>
         <Tarjeta titulo='Frecuencias de pago'>
           <CatalogoRemoto
@@ -20,6 +20,18 @@ export function FrecuenciasManager({ datos, demo = true }: { datos: Record<"frec
               { id: "dias", etiqueta: "Días base", tipo: "numero", requerido: true },
               { id: "diasPago", etiqueta: "Días para pago", tipo: "numero" },
               { id: "novedades", etiqueta: "Disponible para novedades", tipo: "switch" },
+            ]}
+          />
+        </Tarjeta>
+        <Tarjeta titulo='Tipos de periodo' descripcion='Catálogo global: crearlo o modificarlo requiere el permiso de administración de catálogos de la plataforma.'>
+          <CatalogoRemoto
+            tipo='tipos-periodo'
+            singular='el tipo de periodo'
+            filas={datos["tipos-periodo"]}
+            columnas={[col.id(), col.texto("codigo", "Código"), col.texto("nombre", "Nombre"), col.numero("legado", "Id legado")]}
+            campos={[
+              { id: "codigo", etiqueta: "Código", requerido: true, ayuda: "Máximo 10 caracteres." },
+              { id: "nombre", etiqueta: "Nombre", requerido: true, ayuda: "Máximo 100 caracteres." },
             ]}
           />
         </Tarjeta>

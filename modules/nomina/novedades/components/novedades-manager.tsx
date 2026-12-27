@@ -4,6 +4,7 @@ import * as React from "react";
 import { HiOutlineNoSymbol } from "react-icons/hi2";
 import { BotonIcono, Confirmar, GrillaKpi, Kpi, Pagina, PestanaContenido, Pestanas, Pill, Selector, Tabla, Tarjeta, cop, fecha, type Columna, type Tono } from "@/components/perseo";
 import type { IEmpleado } from "@/server/domains/gestion-humana/empleados/types";
+import type { CampoNovedad } from "@/server/domains/gestion-humana/empleados/lista";
 import { anularNovedadServerAction } from "@/app/[locale]/(protected)/nomina/novedades/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { FormNovedad } from "../scenes/form-novedad";
@@ -13,7 +14,7 @@ import type { IConceptoNomina, INovedad } from "../models/novedad.interface";
 const TONO: Record<INovedad["estado"], Tono> = { Pendiente: "advertencia", Aprobada: "primario", Rechazada: "peligro", Aplicada: "exito", Anulada: "neutro" };
 
 /** Ingreso de novedades de nómina, consulta del periodo y cargue de planos de descuento. */
-export function NovedadesManager({ demo = true, initialData, empleados, conceptos, tab }: { demo?: boolean; initialData: INovedad[]; empleados: IEmpleado[]; conceptos: IConceptoNomina[]; tab?: string }) {
+export function NovedadesManager({ demo = true, initialData, empleados, conceptos, tab }: { demo?: boolean; initialData: INovedad[]; empleados: Pick<IEmpleado, CampoNovedad>[]; conceptos: IConceptoNomina[]; tab?: string }) {
   const [filas, setFilas] = React.useState(initialData);
   const [pestana, setPestana] = React.useState(tab ?? "ingresar");
   const [tipo, setTipo] = React.useState("");

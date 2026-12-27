@@ -30,7 +30,14 @@ const middleware = auth((req) => {
     return NextResponse.redirect(login);
   }
   const respuesta = intl(req);
-  if (!esPublica) {
+  // Un prefetch de <Link> (al ver o pasar el cursor por un enlace) no es una visita: si escribiera
+  // la cookie, tras un 401 se volveria a una pagina que el usuario nunca abrio. Ademas se evita
+  // un Set-Cookie por cada enlace prefetcheado.
+  const esPrefetch =
+    req.headers.has('next-router-prefetch') ||
+    req.headers.get('purpose') === 'prefetch' ||
+    req.headers.get('sec-purpose')?.includes('prefetch') === true;
+  if (!esPublica && !esPrefetch) {
     // Ultima pagina visitada: si un backend responde 401 mientras se arma la pagina o en una
     // accion, server-fetch la usa como destino de vuelta tras el login.
     respuesta.cookies.set(COOKIE_ULTIMA_RUTA, pathname + req.nextUrl.search, {

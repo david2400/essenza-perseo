@@ -5,16 +5,16 @@ import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { getTiposCreditoEstudio, type ITipoCreditoEstudio } from "@/server/domains/nomina/creditos";
-import { getEmpleados, type IEmpleado } from "@/server/domains/gestion-humana/empleados";
+import { getEmpleadosResumen, type IEmpleadoResumen } from "@/server/domains/gestion-humana/empleados";
 import { CreditosManager } from "@/modules/nomina/creditos-estudio";
 
 export const metadata: Metadata = { title: "Créditos de estudio" };
 
 export default async function CreditosEstudioPage() {
   let tipos: ITipoCreditoEstudio[];
-  let empleados: IEmpleado[];
+  let empleados: IEmpleadoResumen[];
   try {
-    [tipos, empleados] = await Promise.all([getTiposCreditoEstudio(), getEmpleados()]);
+    [tipos, empleados] = await Promise.all([getTiposCreditoEstudio(), getEmpleadosResumen()]);
   } catch (e) {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los créditos de estudio" detalle={(e as Error).message} />;

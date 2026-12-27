@@ -4,7 +4,7 @@ import { cache } from "react";
 import { perseoFetch } from "@/server/lib/server-fetch";
 import { txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { ServerApiError } from "@/server/lib/types";
-import type { EstadoPeriodo, IPeriodo } from "./types";
+import type { EstadoPeriodo, IPeriodo, IResultadoCalculo } from "./types";
 
 /**
  * Periodos de nómina contra `/api/payroll/periods` (máquina de estados de perseo_java) y los totales
@@ -65,7 +65,32 @@ async function aPeriodo(p: Dto): Promise<IPeriodo> {
 
 const ordenar = (ps: IPeriodo[]) => ps.sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio));
 
+const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
 export const periodoPerseo = {
+  async vistaPrevia(id: number): Promise<IResultadoCalculo[]> {
+    const r = await perseoFetch.post<Dto[]>(`/payroll/calculations/periods/${id}/preview`);
+    return r.map((c) => ({
+      contratoId: Number(c.contract_id),
+      empleadoId: Number(c.employee_id),
+      devengado: Number(c.total_devengado ?? 0),
+      deducciones: Number(c.total_deducciones ?? 0),
+      aportesEmpresa: Number(c.total_aportes_empresa ?? 0),
+      provisiones: Number(c.total_provisiones ?? 0),
+      neto: Number(c.neto_a_pagar ?? 0),
+      lineas: ((c.lines as Dto[]) ?? []).map((l) => ({
+        conceptoId: Number(l.concept_id),
+        concepto: txt(l.concept_code),
+        tipo: txt(l.concept_type),
+        fase: txt(l.phase),
+        cantidad: nulo(l.quantity),
+        base: nulo(l.base),
+        tasa: nulo(l.rate),
+        valor: Number(l.value ?? 0),
+        referencia: txt(l.calculation_reference),
+      })),
+    }));
+  },
   async list(): Promise<IPeriodo[]> {
     return ordenar(await Promise.all((await perseoFetch.get<Dto[]>("/payroll/periods")).map(aPeriodo)));
   },

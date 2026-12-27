@@ -1,52 +1,74 @@
 /** @format */
 
 import "server-only";
-import { ACTIVOS, UNIDADES, azar, elegir, entre } from "./base";
-import type { CodigoTurno, IBloqueo, IEjecucion, IProgramacionEmpleado, IProgramador, ITotalVoBo } from "@/server/domains/programacion/types";
+import { ACTIVOS, UNIDADES, azar, elegir } from "./base";
+import type { IBloqueo, ITurno } from "@/server/domains/programacion/types";
 
-const PATRON: CodigoTurno[] = ["M", "M", "T", "T", "N", "D", "D"];
-export const AREAS_PROGRAMACION = ["Urgencias", "Hospitalización", "UCI", "Cirugía"];
+/**
+ * Datos de ejemplo de la programación de turnos (PERSEO_DEMO=true), con la misma forma que
+ * /payroll/schedules: turnos como intervalos, horas por clasificación y minutos por día.
+ */
 
-/** Programación de diciembre 2026: rotación M-M-T-T-N-D-D desfasada por empleado. */
-export const PROGRAMACION: IProgramacionEmpleado[] = ACTIVOS.slice(0, 48).map((e, i) => ({
-  empleadoId: e.id,
-  nombre: e.nombre,
-  cargo: e.cargo,
-  area: AREAS_PROGRAMACION[i % AREAS_PROGRAMACION.length]!,
-  dias: Array.from({ length: 31 }, (_, d) => (i % 11 === 3 && d >= 20 && d < 28 ? "V" : i % 13 === 5 && d >= 8 && d < 11 ? "I" : PATRON[(d + i) % PATRON.length]!)),
+/** Plantillas de turno: tipo, hora de inicio, duración en horas. */
+const PLANTILLAS = [
+  { tipo: "M", inicio: 7, horas: 6 },
+  { tipo: "T", inicio: 13, horas: 6 },
+  { tipo: "N", inicio: 19, horas: 12 },
+  { tipo: "C", inicio: 7, horas: 12 },
+] as const;
+/** Rotación por empleado: índice de plantilla o null (descanso). */
+const ROTACION = [0, 0, 1, 1, 2, null, null] as const;
+
+const dos = (n: number) => String(n).padStart(2, "0");
+const fechaHora = (anio: number, mes: number, dia: number, hora: number) => {
+  const d = new Date(Date.UTC(anio, mes - 1, dia, hora));
+  return `${d.getUTCFullYear()}-${dos(d.getUTCMonth() + 1)}-${dos(d.getUTCDate())}T${dos(d.getUTCHours())}:00:00`;
+};
+
+/** Empleados con programación de ejemplo (los primeros 40 activos) y su programador. */
+export const PROGRAMADOS = ACTIVOS.slice(0, 40).map((e, i) => ({
+  empleado: e,
+  unidadId: (i % UNIDADES.length) + 1,
+  programadorId: ACTIVOS[40 + (i % 3)]?.id ?? null,
+  externo: i % 9 === 8,
 }));
 
-export const TOTALES_VOBO: ITotalVoBo[] = (() => {
-  const r = azar(4545);
-  return PROGRAMACION.map((p, i) => {
-    const e = ACTIVOS.find((x) => x.id === p.empleadoId)!;
-    const v = { hed: entre(r, 0, 12), hen: entre(r, 0, 10), fe: entre(r, 0, 8), hfn: entre(r, 0, 6), hn: entre(r, 8, 36), hefd: entre(r, 0, 6), hefn: entre(r, 0, 4) };
-    const vobo = i % 6 !== 0;
-    return { empleadoId: e.id, codigo: String(e.id), cedula: e.cedula, nombre: e.nombre, ...v, total: Object.values(v).reduce((s, x) => s + x, 0), vobo, fechaVoBo: vobo ? `2026-12-${String(entre(r, 1, 12)).padStart(2, "0")}` : null };
-  });
-})();
+/** Turnos de un empleado en el mes: rotación desfasada por posición. */
+export function turnosDemo(posicion: number, anio: number, mes: number, voBo: Set<number>): ITurno[] {
+  const dias = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  const r = azar(anio * 100 + mes + posicion);
+  const aprobado = voBo.has(PROGRAMADOS[posicion]!.empleado.id);
+  const turnos: ITurno[] = [];
+  for (let d = 1; d <= dias; d++) {
+    const p = ROTACION[(d + posicion) % ROTACION.length];
+    if (p === null || p === undefined) continue;
+    const t = PLANTILLAS[p]!;
+    turnos.push({
+      id: (posicion + 1) * 1000 + d,
+      tipo: t.tipo,
+      inicio: fechaHora(anio, mes, d, t.inicio),
+      fin: fechaHora(anio, mes, d, t.inicio + t.horas),
+      minutos: t.horas * 60,
+      horaExtra: t.horas > 8 ? "S" : "N",
+      // En el PHP los turnos nacen en A; P es balanceo y el VoBo los deja todos en A.
+      estado: r() < 0.03 ? "C" : aprobado || r() >= 0.15 ? "A" : "P",
+      cruzado: "",
+      periodoCruzado: "",
+      voBo: aprobado ? "demo" : null,
+      fechaVoBo: aprobado ? fechaHora(anio, mes, 1, 8) : null,
+      voBoFinal: null,
+      fechaVoBoFinal: null,
+      centro: elegir(r, ["1001", "1002", "2001"]),
+      subcentro: "01",
+      observacion: "",
+    });
+  }
+  return turnos;
+}
 
-export const EJECUCION: IEjecucion[] = (() => {
-  const r = azar(6060);
-  const tipos = ["Ordinarias", "Extra diurna", "Extra nocturna", "Recargo nocturno", "Festiva diurna"];
-  return AREAS_PROGRAMACION.flatMap((area) =>
-    tipos.map((t) => {
-      const programado = t === "Ordinarias" ? entre(r, 1800, 2600) : entre(r, 40, 220);
-      const ejecutado = Math.round(programado * (0.88 + r() * 0.2));
-      return { area, grupo: t === "Ordinarias" ? "Ordinarias" : "Suplementarias", tipoHora: t, programado, ejecutado, valor: ejecutado * (t === "Ordinarias" ? 12_400 : 17_800) };
-    }),
-  );
-})();
-
-export const BLOQUEOS: IBloqueo[] = ["2026-12", "2026-11", "2026-10"].flatMap((periodo, k) =>
-  UNIDADES.slice(0, 4).map((unidad, i) => ({ id: k * 10 + i + 1, periodo, unidad, estado: k === 0 && i % 2 === 0 ? "Abierto" : "Bloqueado", usuario: "mgiraldo", fecha: `${periodo}-25` })),
-);
-
-export const PROGRAMADORES: IProgramador[] = (() => {
-  const r = azar(8080);
-  const jefes = ["Ángela Toro", "Mauricio Henao", "Diana Ospina"];
-  return PROGRAMACION.slice(0, 30).map((p) => {
-    const e = ACTIVOS.find((x) => x.id === p.empleadoId)!;
-    return { empleadoId: e.id, cedula: e.cedula, nombre: e.nombre, cargo: e.cargo, programador: elegir(r, jefes) };
-  });
-})();
+/** Bloqueos de los últimos meses. */
+export const BLOQUEOS: IBloqueo[] = [
+  { id: 1, anio: 2026, mes: 12, unidadId: null, unidad: "Todas", bloqueado: false, usuario: "", fecha: null },
+  ...UNIDADES.slice(0, 3).map((u, i) => ({ id: 2 + i, anio: 2026, mes: 11, unidadId: i + 1, unidad: u, bloqueado: true, usuario: "demo", fecha: "2026-12-02T10:15:00" })),
+  { id: 5, anio: 2026, mes: 10, unidadId: null, unidad: "Todas", bloqueado: true, usuario: "", fecha: null },
+];

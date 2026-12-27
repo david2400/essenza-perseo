@@ -1,1 +1,1 @@
-export type { IDeduccionForm, IDeduccionFuncionario } from "@/server/domains/retencion/types";
+export type { IEmpleadoRetencion, IGuardarPerfilRetencion, IPerfilRetencion } from "@/server/domains/retencion/types";

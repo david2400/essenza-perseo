@@ -1,1 +1,1 @@
-export type { IBloqueo, IProgramador } from "../types";
+export type { IBloqueo, INuevoBloqueo } from "../types";

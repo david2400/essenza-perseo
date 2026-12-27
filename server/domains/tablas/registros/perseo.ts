@@ -199,6 +199,11 @@ export const ADAPTADORES: Partial<Record<TipoRegistro, Adaptador>> = {
     aRegistro: (d) => ({ ...base(d), nombre: txt(d.name), codigo: etq("frequencyCode", d.frequency_code), dias: d.base_days as number, diasPago: d.days_to_pay as number, novedades: !!d.available_for_novelties }),
     aDto: (r) => ({ frequency_code: cod("frequencyCode", r.codigo), name: r.nombre, base_days: num(r.dias), days_to_pay: num(r.diasPago), available_for_novelties: si(r.novedades) }),
   },
+  "tipos-periodo": {
+    ruta: "/catalogs/period-types",
+    aRegistro: (d) => ({ ...base(d), codigo: txt(d.code), nombre: txt(d.name), legado: num(d.legacy_id) }),
+    aDto: (r) => ({ code: String(r.codigo ?? "").trim(), name: String(r.nombre ?? "").trim() }),
+  },
   "motivos-retiro": {
     ruta: "/catalogs/termination-reasons",
     aRegistro: (d) => ({ ...base(d), nombre: txt(d.name), efecto: etq("legalEffect", d.legal_effect) }),

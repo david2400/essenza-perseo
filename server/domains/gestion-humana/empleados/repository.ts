@@ -5,6 +5,7 @@ import { ANTECEDENTES, ESTUDIOS, HABITOS, PERSONAS_A_CARGO, PROFESIONES, TALLAS 
 import { ServerApiError } from "@/server/lib/types";
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { empleadoPerseo } from "./perseo";
+import { CAMPOS_RESUMEN, recortarEmpleados, type IEmpleadoResumen } from "./lista";
 import type { IEmpleado, IEmpleadoForm, IFiltroEmpleados, IHojaVida } from "./types";
 
 /**
@@ -15,7 +16,22 @@ let empleados: IEmpleado[] = [...EMPLEADOS];
 
 const noEncontrado = (id: number | string) => new ServerApiError({ message: `No existe el empleado ${id}.`, status: 404 });
 
+const profesionesDemo = new Map<number, string[]>();
+
 export const empleadoRepository = {
+  async guardarProfesiones(empleadoId: number, codigos: string[]): Promise<string[]> {
+    const limpios = [...new Set(codigos.map((c) => c.trim()).filter(Boolean))];
+    if (limpios.length > 50) throw new ServerApiError({ message: "Se permiten maximo 50 profesiones por empleado", status: 400 });
+    if (limpios.some((c) => c.length > 5)) throw new ServerApiError({ message: "El codigo de profesion admite maximo 5 caracteres", status: 400 });
+    if (!modoDemo()) return empleadoPerseo.guardarProfesiones(empleadoId, limpios);
+    profesionesDemo.set(empleadoId, limpios);
+    return limpios;
+  },
+  /** Lista liviana para buscadores y selectores de funcionario (ver empleadoPerseo.resumen). */
+  async resumen(): Promise<IEmpleadoResumen[]> {
+    if (!modoDemo()) return empleadoPerseo.resumen();
+    return recortarEmpleados(empleados, CAMPOS_RESUMEN);
+  },
   async list(f: IFiltroEmpleados = {}): Promise<IEmpleado[]> {
     const fuente = modoDemo() ? empleados : await empleadoPerseo.list();
     return fuente.filter(
@@ -43,7 +59,7 @@ export const empleadoRepository = {
       empleado,
       personasACargo: PERSONAS_A_CARGO,
       estudios: ESTUDIOS,
-      profesiones: PROFESIONES,
+      profesiones: profesionesDemo.get(id) ?? PROFESIONES,
       habitos: HABITOS,
       antecedentes: ANTECEDENTES,
       tallas: TALLAS,

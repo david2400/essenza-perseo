@@ -1,68 +1,114 @@
 "use client";
 
-import { Barras, BarrasH, CeldaPie, Dona, Estado, GrillaKpi, Kpi, Linea, MESES, Pagina, Tabla, Tarjeta, cop, fecha, num, type Columna } from "@/components/perseo";
-import type { IIncapacidad, IInformeIncapacidades } from "../models/incapacidades.interface";
+import * as React from "react";
+import { HiOutlineArrowPath } from "react-icons/hi2";
+import { Barras, Boton, Campo, Dona, GrillaKpi, Kpi, MESES, Pagina, Selector, Tabla, Tarjeta, cop, fecha, num, type Columna } from "@/components/perseo";
+import { informeIcServerAction, poblacionIcServerAction } from "@/app/[locale]/(protected)/informes/incapacidades/actions";
+import { ejecutarAccion } from "@/modules/shared/utils/feedback";
+import { ALCANCES_IC, type AlcanceIc, type IDetalleIc, type IInformeIc, type IPoblacionIc } from "../models/incapacidades.interface";
 
-/** Indicadores de ausentismo por incapacidades: días y valor por mes, tipo, diagnóstico y entidad. */
-export function InformeIncapacidadesManager({ datos, incapacidades }: { datos: IInformeIncapacidades; incapacidades: IIncapacidad[] }) {
-  const dias = datos.diasPorMes.reduce((s, v) => s + v, 0);
-  const valor = datos.valorPorMes.reduce((s, v) => s + v, 0);
-  const saldo = incapacidades.reduce((s, x) => s + x.saldo, 0);
-  const columnas: Columna<IIncapacidad>[] = [
-    { id: "c", titulo: "Cédula", valor: (x) => x.cedula },
-    { id: "n", titulo: "Nombre", valor: (x) => x.nombre, celda: (x) => <span className='font-medium text-foreground'>{x.nombre}</span> },
-    { id: "t", titulo: "Tipo", valor: (x) => x.tipo },
-    { id: "f", titulo: "Desde – hasta", valor: (x) => x.fechaInicial, celda: (x) => `${fecha(x.fechaInicial)} – ${fecha(x.fechaFinal)}` },
-    { id: "d", titulo: "Días", valor: (x) => x.dias, alinear: "der" },
-    { id: "dg", titulo: "Diagnóstico", valor: (x) => x.diagnostico, celda: (x) => <span className='line-clamp-1'>{x.diagnostico}</span> },
-    { id: "en", titulo: "Entidad", valor: (x) => x.entidad },
-    { id: "v", titulo: "Valor", valor: (x) => x.valor, celda: (x) => cop(x.valor), alinear: "der" },
-    { id: "e", titulo: "Estado", valor: (x) => x.estado, celda: (x) => <Estado valor={x.estado} /> },
+/** Clases del reporte mensual con las etiquetas del PHP (Empresa = incapacidad de 2 días o menos). */
+const CLASES = [
+  { clase: "Profesional", texto: "IC profesional" },
+  { clase: "Empresa", texto: "IC menor a 3 días" },
+  { clase: "Enfermedad", texto: "IC mayor a 2 días" },
+];
+const clave = (anio: number, mes: number) => anio * 100 + mes;
+const etiquetaMes = (k: number) => `${MESES[(k % 100) - 1]?.slice(0, 3) ?? k % 100} ${String(Math.floor(k / 100)).slice(2)}`;
+
+/** Informe de incapacidades del último año (Incapacidad_controller::Incapacidades del PHP). */
+export function InformeIncapacidadesManager({ demo = true, inicial, poblacionInicial, anio, mes, nombres }: { demo?: boolean; inicial: IInformeIc; poblacionInicial: IPoblacionIc[]; anio: number; mes: number; nombres: Record<number, string> }) {
+  const [datos, setDatos] = React.useState(inicial);
+  const [alcance, setAlcance] = React.useState<AlcanceIc>(inicial.alcance);
+  const [poblacion, setPoblacion] = React.useState(poblacionInicial);
+  const [periodo, setPeriodo] = React.useState({ anio, mes });
+  const [ocupado, setOcupado] = React.useState(false);
+
+  const cambiarAlcance = async (a: AlcanceIc) => {
+    setAlcance(a);
+    setOcupado(true);
+    const [r, p] = await Promise.all([ejecutarAccion(() => informeIcServerAction(a)), ejecutarAccion(() => poblacionIcServerAction(a, periodo.anio, periodo.mes))]);
+    setOcupado(false);
+    if (r) setDatos(r);
+    if (p) setPoblacion(p);
+  };
+  const actualizarPoblacion = async () => {
+    const p = await ejecutarAccion(() => poblacionIcServerAction(alcance, periodo.anio, periodo.mes));
+    if (p) setPoblacion(p);
+  };
+
+  const meses = [...new Set(datos.mensual.map((m) => clave(m.anio, m.mes)))].sort((a, b) => a - b);
+  const serie = (campo: "cantidad" | "valor") =>
+    CLASES.map((c) => ({ nombre: c.texto, valores: meses.map((k) => datos.mensual.filter((m) => clave(m.anio, m.mes) === k && m.clase === c.clase).reduce((s, m) => s + m[campo], 0)) }));
+  const mesesPob = [...new Set(datos.poblacionMes.map((m) => clave(m.anio, m.mes)))].sort((a, b) => a - b);
+  const seriePob = [
+    { tipo: 1, nombre: "Enfermedad" },
+    { tipo: 2, nombre: "Profesional" },
+  ].map((t) => ({ nombre: t.nombre, valores: mesesPob.map((k) => datos.poblacionMes.filter((m) => clave(m.anio, m.mes) === k && m.tipoIc === t.tipo).reduce((s, m) => s + m.cantidad, 0)) }));
+  const total = (clase: string, campo: "cantidad" | "valor") => datos.mensual.filter((m) => m.clase === clase).reduce((s, m) => s + m[campo], 0);
+
+  const columnas: Columna<IDetalleIc>[] = [
+    { id: "c", titulo: "Cédula", valor: (d) => d.cedula },
+    { id: "n", titulo: "Nombre", valor: (d) => nombres[d.empleadoId] ?? d.cedula, celda: (d) => <span className='font-medium text-foreground'>{nombres[d.empleadoId] ?? d.cedula}</span> },
+    { id: "a", titulo: "Área", valor: (d) => d.area },
+    { id: "ca", titulo: "Cargo", valor: (d) => d.cargo },
+    { id: "f", titulo: "Inicio – fin", valor: (d) => d.inicio, celda: (d) => `${fecha(d.inicio)} – ${fecha(d.fin)}` },
+    { id: "d", titulo: "Días", valor: (d) => d.dias, alinear: "der" },
+    { id: "o", titulo: "Origen", valor: (d) => d.tipoProfesional },
+    { id: "k", titulo: "Clase", valor: (d) => d.clase },
+    { id: "dg", titulo: "Diagnóstico", valor: (d) => d.diagnostico, celda: (d) => <span className='line-clamp-1'>{d.diagnostico}</span> },
+    { id: "u", titulo: "Registró", valor: (d) => d.creadoPor },
   ];
+  const anios = [anio, anio - 1];
+
   return (
-    <Pagina eyebrow='Informes' titulo='Informe de incapacidades' descripcion='Ausentismo por incapacidades y licencias durante 2026.' demo>
-      <GrillaKpi columnas={4}>
-        <Kpi etiqueta='Días de incapacidad en el año' valor={num(dias)} />
-        <Kpi etiqueta='Valor reconocido' valor={cop(valor)} />
-        <Kpi etiqueta='Incapacidades del periodo' valor={num(incapacidades.length)} />
-        <Kpi etiqueta='Saldo por recobrar' valor={cop(saldo)} tono='advertencia' />
+    <Pagina
+      eyebrow='Informes'
+      titulo='Informe de incapacidades'
+      descripcion='Incapacidades del último año por clase, valor y funcionarios afectados.'
+      demo={demo}
+      acciones={
+        <div className='w-56'>
+          <Selector aria-label='Alcance del informe' opciones={ALCANCES_IC} value={alcance} disabled={ocupado} onChange={(e) => void cambiarAlcance(e.target.value as AlcanceIc)} />
+        </div>
+      }>
+      <GrillaKpi columnas={3}>
+        {CLASES.map((c) => (
+          <Kpi key={c.clase} etiqueta={c.texto} valor={num(total(c.clase, "cantidad"))} detalle={cop(total(c.clase, "valor"))} />
+        ))}
       </GrillaKpi>
       <div className='grid gap-5 lg:grid-cols-2'>
-        <Tarjeta titulo='Días de incapacidad por mes'>
-          <Linea titulo='Días de incapacidad por mes' etiquetas={MESES.map((m) => m.slice(0, 3))} valores={datos.diasPorMes} formato={num} />
+        <Tarjeta titulo='Total de incapacidades'>
+          <Barras titulo='Cantidad de incapacidades por mes' etiquetas={meses.map(etiquetaMes)} series={serie("cantidad")} formato={num} />
         </Tarjeta>
-        <Tarjeta titulo='Valor por mes'>
-          <Barras titulo='Valor de incapacidades por mes' etiquetas={MESES.map((m) => m.slice(0, 3))} series={[{ nombre: "Valor", valores: datos.valorPorMes }]} />
-        </Tarjeta>
-      </div>
-      <div className='grid gap-5 lg:grid-cols-3'>
-        <Tarjeta titulo='Por tipo'>
-          <Dona titulo='Incapacidades por tipo' items={datos.porTipo} centro={num(datos.porTipo.reduce((s, x) => s + x.valor, 0))} subtitulo='casos' />
-        </Tarjeta>
-        <Tarjeta titulo='Diagnósticos más frecuentes'>
-          <BarrasH items={datos.porDiagnostico} formato={num} />
-        </Tarjeta>
-        <Tarjeta titulo='Por entidad'>
-          <BarrasH items={datos.porEntidad} formato={num} />
+        <Tarjeta titulo='Valor de incapacidades'>
+          <Barras titulo='Valor de incapacidades por mes' etiquetas={meses.map(etiquetaMes)} series={serie("valor")} />
         </Tarjeta>
       </div>
-      <Tarjeta titulo='Incapacidades del periodo'>
-        <Tabla
-          columnas={columnas}
-          filas={incapacidades}
-          clave={(x) => x.id}
-          buscar='Buscar funcionario o diagnóstico'
-          exportar='informe-incapacidades'
-          pie={
-            <tr>
-              <CeldaPie colSpan={4}>Total</CeldaPie>
-              <CeldaPie alinear='der'>{num(incapacidades.reduce((s, x) => s + x.dias, 0))}</CeldaPie>
-              <CeldaPie colSpan={2} />
-              <CeldaPie alinear='der'>{cop(incapacidades.reduce((s, x) => s + x.valor, 0))}</CeldaPie>
-              <CeldaPie />
-            </tr>
-          }
-        />
+      <div className='grid gap-5 lg:grid-cols-[1fr_2fr]'>
+        <Tarjeta
+          titulo='Total de funcionarios en el mes'
+          acciones={
+            <div className='flex items-end gap-2'>
+              <Campo etiqueta='Año' htmlFor='pob-anio'>
+                <Selector id='pob-anio' opciones={anios.map(String)} value={String(periodo.anio)} onChange={(e) => setPeriodo((p) => ({ ...p, anio: Number(e.target.value) }))} />
+              </Campo>
+              <Campo etiqueta='Mes' htmlFor='pob-mes'>
+                <Selector id='pob-mes' opciones={MESES.map((m, i) => ({ valor: String(i + 1), texto: m }))} value={String(periodo.mes)} onChange={(e) => setPeriodo((p) => ({ ...p, mes: Number(e.target.value) }))} />
+              </Campo>
+              <Boton icono={HiOutlineArrowPath} onClick={actualizarPoblacion}>
+                Actualizar
+              </Boton>
+            </div>
+          }>
+          <Dona titulo='Funcionarios con incapacidad en el mes' items={poblacion.map((p) => ({ texto: p.clase, valor: p.cantidad }))} centro={num(poblacion.reduce((s, p) => s + p.cantidad, 0))} subtitulo='funcionarios' />
+        </Tarjeta>
+        <Tarjeta titulo='Funcionarios con incapacidad en el último año'>
+          <Barras titulo='Funcionarios con incapacidad por mes' etiquetas={mesesPob.map(etiquetaMes)} series={seriePob} formato={num} />
+        </Tarjeta>
+      </div>
+      <Tarjeta titulo='Detalle de incapacidades' descripcion={`${datos.detalle.length} incapacidad(es) del último año`} sinPadding>
+        <Tabla densa columnas={columnas} filas={datos.detalle} clave={(d) => `${d.empleadoId}-${d.inicio}-${d.creadoEn}`} buscar='Buscar funcionario, área o diagnóstico' exportar='detalle-incapacidades' porPagina={25} />
       </Tarjeta>
     </Pagina>
   );

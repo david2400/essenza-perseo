@@ -48,6 +48,12 @@ export const REGISTROS: Record<TipoRegistro, Registro[]> = {
     { id: 2, nombre: "Quincenal", codigo: "Quincenal", dias: 15, diasPago: 15, novedades: true, estado: "A" },
     { id: 3, nombre: "Mensual mes en curso", codigo: "Mensual mes en curso", dias: 30, diasPago: 30, novedades: false, estado: "I" },
   ],
+  "tipos-periodo": [
+    { id: 1, codigo: "NOM", nombre: "Nómina", legado: 1, estado: "A" },
+    { id: 2, codigo: "PRI", nombre: "Prima de servicios", legado: 2, estado: "A" },
+    { id: 3, codigo: "CES", nombre: "Cesantías", legado: 3, estado: "A" },
+    { id: 4, codigo: "LIQ", nombre: "Liquidación definitiva", legado: 4, estado: "A" },
+  ],
   "motivos-retiro": lista(["Renuncia voluntaria", "Terminación de contrato", "Despido con justa causa", "Despido sin justa causa", "Mutuo acuerdo", "Otro sí", "Pensión", "Fallecimiento"], (x) => ({
     efecto: /Renuncia|Pensión|Fallecimiento|Otro/.test(x) ? "Renuncia voluntaria" : /sin justa/.test(x) ? "Sin justa causa" : /Terminación/.test(x) ? "Vencimiento plazo fijo sin preaviso" : "Justa causa o mutuo acuerdo",
   })),

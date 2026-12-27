@@ -3,7 +3,7 @@
 import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
 import { bloqueoRepository } from "./repository";
-import type { IBloqueo, IProgramador } from "./types";
+import type { IBloqueo, INuevoBloqueo } from "./types";
 
 export async function alternarBloqueoAction(id: number): Promise<ActionResult<IBloqueo>> {
   try {
@@ -13,9 +13,9 @@ export async function alternarBloqueoAction(id: number): Promise<ActionResult<IB
   }
 }
 
-export async function reasignarProgramadorAction(empleadoId: number, programador: string): Promise<ActionResult<IProgramador>> {
+export async function guardarBloqueoAction(b: INuevoBloqueo): Promise<ActionResult<IBloqueo[]>> {
   try {
-    return { success: true, data: await bloqueoRepository.reasignar(empleadoId, programador) };
+    return { success: true, data: await bloqueoRepository.guardar(b) };
   } catch (error) {
     return handleError(error);
   }

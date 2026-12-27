@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlineBanknotes, HiOutlineCheck, HiOutlineTrash, HiOutlineWallet } from "react-icons/hi2";
+import { HiOutlineBanknotes, HiOutlineCheck, HiOutlineDocumentText, HiOutlinePrinter, HiOutlineTrash, HiOutlineWallet } from "react-icons/hi2";
 import { AreaTexto, Aviso, Boton, BotonIcono, Campo, Confirmar, Datos, Entrada, GrillaKpi, Kpi, Pagina, Selector, Tabla, Tarjeta, cop, fecha, notificar, type Columna } from "@/components/perseo";
-import { anularAnticipoServerAction, cesantiasEmpleadoServerAction, registrarAnticipoServerAction } from "@/app/[locale]/(protected)/prestaciones/anticipos/actions";
+import { anularAnticipoServerAction, cesantiasEmpleadoServerAction, impresionAnticipoServerAction, memorandoAnticipoServerAction, registrarAnticipoServerAction } from "@/app/[locale]/(protected)/prestaciones/anticipos/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
+import { VariablesPlantilla } from "@/modules/prestaciones/consultas";
 import type { IAnticipoCesantias, ICotizacionAnticipo, IEmpleadoAnticipo, IMotivoAnticipo } from "../models/prestacion.interface";
 
 const etiqueta = (e: IEmpleadoAnticipo) => `${e.cedula} · ${e.nombre}`;
@@ -27,7 +28,9 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
   const [datos, setDatos] = React.useState<{ cotizacion: ICotizacionAnticipo; anticipos: IAnticipoCesantias[] } | null>(null);
   const [cargando, setCargando] = React.useState(false);
   const [anular, setAnular] = React.useState<IAnticipoCesantias | null>(null);
-  const [form, setForm] = React.useState({ fechaSolicitud: "", fechaPago: "", motivoId: "", valor: "", observacion: "", memorando: "" });
+  const VACIO = { fechaSolicitud: "", fechaPago: "", motivoId: "", valor: "", embargoCesantias: "", embargoIntereses: "", observacion: "", memorando: "" };
+  const [form, setForm] = React.useState(VACIO);
+  const [plantilla, setPlantilla] = React.useState<{ titulo: string; variables: Record<string, string> } | null>(null);
   const [ocupado, setOcupado] = React.useState(false);
 
   const cargar = React.useCallback(async (e: IEmpleadoAnticipo | null) => {
@@ -68,6 +71,8 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
           fechaPago: form.fechaPago,
           cesantias: valor,
           intereses,
+          embargoCesantias: Number(form.embargoCesantias || 0),
+          embargoIntereses: Number(form.embargoIntereses || 0),
           observacion: form.observacion.trim(),
           memorando: motivo?.contrapartida ? form.memorando.trim() : "",
         }),
@@ -75,9 +80,23 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
     );
     setOcupado(false);
     if (r !== null) {
-      setForm({ fechaSolicitud: "", fechaPago: "", motivoId: "", valor: "", observacion: "", memorando: "" });
+      setForm(VACIO);
       void cargar(empleado);
     }
+  };
+
+  // cargarMemo del PHP: exige fecha de solicitud, motivo y valor.
+  const cargarMemorando = async () => {
+    if (!empleado || !motivo) return;
+    if (!form.fechaSolicitud || !form.valor) return notificar("Ingrese la fecha de solicitud, el motivo y el valor", "error");
+    const v = await ejecutarAccion(() => memorandoAnticipoServerAction(empleado.id, motivo.nombre, valor));
+    if (v) setPlantilla({ titulo: "Memorando del anticipo", variables: v });
+  };
+
+  const imprimir = async (a: IAnticipoCesantias) => {
+    if (!empleado) return;
+    const v = await ejecutarAccion(() => impresionAnticipoServerAction(empleado.id, a.id));
+    if (v) setPlantilla({ titulo: `Liquidación del anticipo del ${fecha(a.fechaSolicitud)}`, variables: v });
   };
 
   const confirmarAnulacion = async () => {
@@ -98,7 +117,13 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
     { id: "sol2", titulo: "Valor sol.", valor: (a) => a.cesantiasPagadas, celda: (a) => <span className='font-semibold'>{cop(a.cesantiasPagadas)}</span>, alinear: "der" },
     { id: "int", titulo: "Intereses", valor: (a) => a.interesesPagados, celda: (a) => cop(a.interesesPagados), alinear: "der" },
     { id: "crea", titulo: "Crea", valor: (a) => a.creadoPor },
-    { id: "acc", titulo: "", alinear: "der", celda: (a) => <BotonIcono icono={HiOutlineTrash} etiqueta='Anular anticipo' tono='peligro' onClick={() => setAnular(a)} /> },
+    { id: "acc", titulo: "", alinear: "der", celda: (a) => (
+        <div className='flex justify-end gap-1'>
+          <BotonIcono icono={HiOutlinePrinter} etiqueta='Imprimir anticipo' onClick={() => void imprimir(a)} />
+          <BotonIcono icono={HiOutlineTrash} etiqueta='Anular anticipo' tono='peligro' onClick={() => setAnular(a)} />
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -166,13 +191,24 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
                   <Campo etiqueta='Intereses a pagar' htmlFor='an-int'>
                     <Entrada id='an-int' readOnly value={cop(intereses)} />
                   </Campo>
+                  <Campo etiqueta='Embargo cesantías' htmlFor='an-emc'>
+                    <Entrada id='an-emc' type='number' min={0} value={form.embargoCesantias} onChange={(e) => set("embargoCesantias", e.target.value)} />
+                  </Campo>
+                  <Campo etiqueta='Embargo intereses' htmlFor='an-emi'>
+                    <Entrada id='an-emi' type='number' min={0} value={form.embargoIntereses} onChange={(e) => set("embargoIntereses", e.target.value)} />
+                  </Campo>
                   <Campo etiqueta='Observación' htmlFor='an-obs' className='sm:col-span-2'>
                     <AreaTexto id='an-obs' value={form.observacion} onChange={(e) => set("observacion", e.target.value)} />
                   </Campo>
                   {motivo?.contrapartida ? (
-                    <Campo etiqueta='Memorando' requerido htmlFor='an-memo' className='sm:col-span-2' ayuda='Obligatorio en los motivos con contrapartida'>
-                      <AreaTexto id='an-memo' rows={6} value={form.memorando} onChange={(e) => set("memorando", e.target.value)} />
-                    </Campo>
+                    <div className='space-y-2 sm:col-span-2'>
+                      <Boton variante='secundario' icono={HiOutlineDocumentText} onClick={() => void cargarMemorando()}>
+                        Cargar memorando
+                      </Boton>
+                      <Campo etiqueta='Memorando' requerido htmlFor='an-memo' ayuda='Obligatorio en los motivos con contrapartida'>
+                        <AreaTexto id='an-memo' rows={6} value={form.memorando} onChange={(e) => set("memorando", e.target.value)} />
+                      </Campo>
+                    </div>
                   ) : null}
                 </div>
                 <div className='mt-4 flex justify-end'>
@@ -186,6 +222,7 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
         </>
       ) : null}
 
+      <VariablesPlantilla titulo={plantilla?.titulo ?? ""} variables={plantilla?.variables ?? null} alCerrar={() => setPlantilla(null)} />
       <Confirmar
         abierto={anular !== null}
         alCambiar={(v) => !v && setAnular(null)}

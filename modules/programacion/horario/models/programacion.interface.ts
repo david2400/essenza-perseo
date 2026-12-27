@@ -1,2 +1,2 @@
-export { TURNOS } from "@/server/domains/programacion/types";
-export type { CodigoTurno, IProgramacion, IProgramacionEmpleado } from "@/server/domains/programacion/types";
+export { ESTADOS_TURNO } from "@/server/domains/programacion/types";
+export type { IEmpleadoTurnos, IProgramacionMes, ITurno } from "@/server/domains/programacion/types";

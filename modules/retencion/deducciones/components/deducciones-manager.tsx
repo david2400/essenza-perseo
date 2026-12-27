@@ -1,82 +1,153 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlineCheck, HiOutlineXMark } from "react-icons/hi2";
-import { Boton, Campo, Entrada, Kpi, Pagina, Persona, Pill, Tabla, Tarjeta, cop, pct, type Columna, type Tono } from "@/components/perseo";
-import { guardarDeduccionServerAction, resolverDeduccionServerAction } from "@/app/[locale]/(protected)/retencion/deducciones/actions";
+import { HiOutlineCalculator, HiOutlineCheck } from "react-icons/hi2";
+import { Aviso, Boton, Campo, Casilla, Datos, Entrada, Pagina, Pill, Selector, Tarjeta, cop, notificar } from "@/components/perseo";
+import { calcularPorcentajeFijoServerAction, guardarPerfilRetencionServerAction, perfilRetencionServerAction } from "@/app/[locale]/(protected)/retencion/deducciones/actions";
+import { BuscadorEmpleado } from "@/modules/shared/components/buscador-empleado";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
-import type { IDeduccionFuncionario } from "../models/deducciones.interface";
+import type { IEmpleadoRetencion, IPerfilRetencion } from "../models/deducciones.interface";
 
-const TONO: Record<IDeduccionFuncionario["vobo"], Tono> = { Pendiente: "advertencia", Aprobado: "exito", Rechazado: "peligro" };
-const CAMPOS = [
-  { id: "interesesVivienda", etiqueta: "Intereses de vivienda", ayuda: "Valor mensual certificado por la entidad financiera." },
-  { id: "medicinaPrepagada", etiqueta: "Medicina prepagada", ayuda: "Valor mensual (máx. 16 UVT)." },
-  { id: "aportesVoluntarios", etiqueta: "Aportes voluntarios AFC / FPV", ayuda: "Renta exenta, sujeta al tope del 30%." },
-] as const;
+const hoy = new Date();
+const ANIOS = Array.from({ length: 3 }, (_, i) => String(hoy.getFullYear() - i));
+const semestreActual = hoy.getMonth() + 1 >= 7 ? "2" : "1";
+const textoSemestre = (p: number, a: number) => `${p === 1 ? "Enero - Junio" : "Julio - Diciembre"} ${a}`;
+const numero = (v: string) => Number(v.replace(/\D/g, "") || 0);
+const miles = (v: number) => (v ? new Intl.NumberFormat("es-CO").format(v) : "");
 
-/** Deducciones y rentas exentas que reporta cada funcionario, con visto bueno de nómina. */
-export function DeduccionesManager({ initialData }: { initialData: IDeduccionFuncionario[] }) {
-  const [filas, setFilas] = React.useState(initialData);
-  const [selId, setSelId] = React.useState<number | null>(initialData[0]?.empleadoId ?? null);
-  const sel = filas.find((f) => f.empleadoId === selId) ?? null;
-  const [borrador, setBorrador] = React.useState(sel);
-  React.useEffect(() => setBorrador(sel), [sel]);
-  const actualizar = (d: IDeduccionFuncionario) => setFilas((fs) => fs.map((x) => (x.empleadoId === d.empleadoId ? d : x)));
+/**
+ * Ingreso de deducciones y rentas exentas del funcionario (Retencion::deduccionRentas del PHP): procedimiento 1 o 2,
+ * deducción por vivienda, dependientes y salud; en el procedimiento 2, cálculo del porcentaje fijo del semestre.
+ */
+export function DeduccionesManager({ demo = true, empleados }: { demo?: boolean; empleados: IEmpleadoRetencion[] }) {
+  const [empleado, setEmpleado] = React.useState<IEmpleadoRetencion | null>(null);
+  const [perfil, setPerfil] = React.useState<IPerfilRetencion | null>(null);
+  const [cargado, setCargado] = React.useState(false);
+  const [procedimiento, setProcedimiento] = React.useState("");
+  const [vivienda, setVivienda] = React.useState("");
+  const [dependientes, setDependientes] = React.useState(false);
+  const [salud, setSalud] = React.useState("0");
+  const [anio2, setAnio2] = React.useState(String(hoy.getFullYear()));
+  const [periodo2, setPeriodo2] = React.useState(semestreActual);
+  const [ocupado, setOcupado] = React.useState(false);
+
+  const aplicar = (p: IPerfilRetencion | null) => {
+    setPerfil(p);
+    setProcedimiento(p ? String(p.procedimiento) : "");
+    setVivienda(miles(p?.vivienda ?? 0));
+    setDependientes(p?.dependientes ?? false);
+    setSalud(miles(p?.salud ?? 0) || "0");
+    if (p?.procedimiento === 2) {
+      setAnio2(String(p.anio));
+      setPeriodo2(String(p.periodo));
+    }
+  };
+
+  const elegir = async (e: IEmpleadoRetencion | null) => {
+    setEmpleado(e);
+    setCargado(false);
+    aplicar(null);
+    if (!e) return;
+    const r = await perfilRetencionServerAction(e.id);
+    if (!r.success) return notificar(r.error, "error");
+    aplicar(r.data);
+    setCargado(true);
+  };
+
+  const calcular = async () => {
+    if (!empleado) return;
+    setOcupado(true);
+    const r = await ejecutarAccion(() => calcularPorcentajeFijoServerAction(empleado.id, Number(anio2), Number(periodo2)), "Porcentaje fijo calculado.");
+    setOcupado(false);
+    if (r) aplicar(r);
+  };
 
   const guardar = async () => {
-    if (!borrador) return;
-    const { empleadoId, interesesVivienda, medicinaPrepagada, dependientes, aportesVoluntarios } = borrador;
-    const r = await ejecutarAccion(() => guardarDeduccionServerAction({ empleadoId, interesesVivienda, medicinaPrepagada, dependientes, aportesVoluntarios }), "Deducciones guardadas. Quedan pendientes de visto bueno.");
-    if (r) actualizar(r);
-  };
-  const resolver = async (aprobar: boolean) => {
-    if (!sel) return;
-    const r = await ejecutarAccion(() => resolverDeduccionServerAction(sel.empleadoId, aprobar), aprobar ? "Visto bueno registrado." : "Deducciones rechazadas.");
-    if (r) actualizar(r);
+    if (!empleado) return;
+    if (!procedimiento) return notificar("Seleccione el procedimiento", "error");
+    setOcupado(true);
+    const r = await ejecutarAccion(
+      () => guardarPerfilRetencionServerAction({ empleadoId: empleado.id, procedimiento: procedimiento === "2" ? 2 : 1, periodo: procedimiento === "2" ? (periodo2 === "2" ? 2 : 1) : null, vivienda: numero(vivienda), dependientes, salud: numero(salud) }),
+      perfil ? "Registro Actualizado" : "Registro Insertado",
+    );
+    setOcupado(false);
+    if (r !== null) aplicar(r ?? perfil);
   };
 
-  const columnas: Columna<IDeduccionFuncionario>[] = [
-    { id: "n", titulo: "Funcionario", valor: (d) => `${d.nombre} ${d.cedula}`, celda: (d) => <Persona nombre={d.nombre} detalle={`CC ${d.cedula}`} /> },
-    { id: "p", titulo: "% fijo", valor: (d) => d.porcentajeFijo, celda: (d) => pct(d.porcentajeFijo), alinear: "der" },
-    { id: "v", titulo: "VoBo", valor: (d) => d.vobo, celda: (d) => <Pill tono={TONO[d.vobo]}>{d.vobo}</Pill> },
-  ];
+  const p2 = procedimiento === "2";
 
   return (
-    <Pagina eyebrow='Retención en la fuente' titulo='Deducciones y rentas exentas' descripcion='Soportes que el funcionario reporta para disminuir la base de retención.' demo>
-      <div className='grid gap-4 xl:grid-cols-[24rem_1fr]'>
-        <Tarjeta titulo='Funcionarios'>
-          <Tabla columnas={columnas} filas={filas} clave={(d) => d.empleadoId} seleccionada={selId} alSeleccionar={(d) => setSelId(d.empleadoId)} buscar='Buscar funcionario' densa porPagina={12} />
+    <Pagina eyebrow='Retención en la fuente' titulo='Deducciones y rentas exentas' descripcion='Procedimiento, deducciones declaradas y porcentaje fijo del funcionario.' demo={demo}>
+      <div className='grid gap-4 lg:grid-cols-[22rem_1fr]'>
+        <Tarjeta titulo='Funcionario'>
+          <Campo etiqueta='Buscar' htmlFor='rt-emp'>
+            <BuscadorEmpleado id='rt-emp' empleados={empleados} alElegir={(e) => void elegir(e)} />
+          </Campo>
+          {empleado ? <p className='mt-3 text-sm font-medium'>{`${empleado.cedula} - ${empleado.nombre}`}</p> : <p className='mt-3 text-sm text-muted-foreground'>Busque un funcionario por cédula o nombre.</p>}
         </Tarjeta>
-        {borrador && sel ? (
-          <div className='flex flex-col gap-4'>
-            <div className='grid gap-3 sm:grid-cols-2'>
-              <Kpi etiqueta='Porcentaje fijo procedimiento 2' valor={pct(sel.porcentajeFijo)} detalle='Calculado en junio y diciembre' />
-              <Kpi etiqueta='Visto bueno' valor={sel.vobo} tono={TONO[sel.vobo]} />
-            </div>
-            <div className='grid gap-4 md:grid-cols-2'>
-              {CAMPOS.map((c) => (
-                <Tarjeta key={c.id} titulo={c.etiqueta} descripcion={c.ayuda}>
-                  <Campo etiqueta='Valor mensual'>
-                    <Entrada type='number' min={0} step={1000} value={borrador[c.id]} onChange={(e) => setBorrador((b) => b && { ...b, [c.id]: Number(e.target.value) })} />
-                  </Campo>
-                  <p className='mt-2 text-xs text-muted-foreground'>Actual: {cop(sel[c.id])}</p>
-                </Tarjeta>
-              ))}
-              <Tarjeta titulo='Dependientes' descripcion='10% del ingreso bruto, máx. 32 UVT mensuales.'>
-                <Campo etiqueta='Número de dependientes'>
-                  <Entrada type='number' min={0} value={borrador.dependientes} onChange={(e) => setBorrador((b) => b && { ...b, dependientes: Number(e.target.value) })} />
+
+        {empleado && cargado ? (
+          <div className='space-y-4'>
+            <Tarjeta
+              titulo='Ingreso deducciones y rentas exentas'
+              descripcion={perfil ? `Año ${perfil.anio} · semestre ${perfil.periodo}` : "Sin registro de retención en el año: se creará al guardar."}
+              acciones={perfil ? <Pill tono='info'>Procedimiento {perfil.procedimiento}</Pill> : null}>
+              <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end'>
+                <Campo etiqueta='Procedimiento' htmlFor='rt-proc' requerido>
+                  <Selector id='rt-proc' value={procedimiento} vacio=' ' onChange={(e) => setProcedimiento(e.target.value)} opciones={[{ valor: "1", texto: "1" }, { valor: "2", texto: "2" }]} />
                 </Campo>
+                <Campo etiqueta='Vivienda' htmlFor='rt-viv'>
+                  <Entrada id='rt-viv' inputMode='numeric' value={vivienda} onChange={(e) => setVivienda(miles(numero(e.target.value)))} />
+                </Campo>
+                <Campo etiqueta='Dependientes' htmlFor='rt-dep'>
+                  <div className='flex h-9 items-center'>
+                    <Casilla id='rt-dep' etiqueta='Tiene dependientes' checked={dependientes} onChange={(e) => setDependientes(e.target.checked)} />
+                  </div>
+                </Campo>
+                <Campo etiqueta='Salud' htmlFor='rt-sal'>
+                  <Entrada id='rt-sal' inputMode='numeric' value={salud} onChange={(e) => setSalud(miles(numero(e.target.value)) || "0")} />
+                </Campo>
+              </div>
+              <div className='mt-4 flex justify-end'>
+                <Boton variante='primario' icono={HiOutlineCheck} onClick={guardar} disabled={ocupado}>
+                  Guardar
+                </Boton>
+              </div>
+            </Tarjeta>
+
+            {p2 ? (
+              <Tarjeta titulo='Procedimiento 2' descripcion={perfil?.procedimiento === 2 ? textoSemestre(perfil.periodo, perfil.anio) : "Porcentaje fijo de retención del semestre."}>
+                <div className='flex flex-wrap items-end gap-3'>
+                  <Campo etiqueta='Año' htmlFor='rt-a2' className='w-28'>
+                    <Selector id='rt-a2' value={anio2} onChange={(e) => setAnio2(e.target.value)} opciones={ANIOS} />
+                  </Campo>
+                  <Campo etiqueta='Periodo' htmlFor='rt-p2' className='w-28'>
+                    <Selector id='rt-p2' value={periodo2} onChange={(e) => setPeriodo2(e.target.value)} opciones={["1", "2"]} />
+                  </Campo>
+                  <Boton variante='secundario' icono={HiOutlineCalculator} onClick={calcular} disabled={ocupado}>
+                    Calcular porcentaje fijo
+                  </Boton>
+                </div>
+                {perfil?.procedimiento === 2 ? (
+                  <div className='mt-4'>
+                    <Datos
+                      columnas={4}
+                      items={[
+                        { etiqueta: "Ingresos", valor: cop(perfil.ingresos) },
+                        { etiqueta: "No constitutivos de renta", valor: cop(perfil.noConstitutivos) },
+                        { etiqueta: "Rentas exentas y deducciones", valor: cop(perfil.exenta + perfil.exentaTrabajo + perfil.deduccion) },
+                        { etiqueta: "Porcentaje fijo", valor: <span className='text-lg font-semibold'>{`${Math.round(perfil.porcentajeFijo * 10000) / 100}%`}</span> },
+                        { etiqueta: "Gravado en UVT", valor: String(perfil.gravadoUvt) },
+                        { etiqueta: "Pagos desde", valor: perfil.desde ?? "—" },
+                        { etiqueta: "Pagos hasta", valor: perfil.hasta ?? "—" },
+                      ]}
+                    />
+                  </div>
+                ) : (
+                  <Aviso tono='info' className='mt-4'>Guarde el procedimiento 2 y calcule el porcentaje fijo del semestre.</Aviso>
+                )}
               </Tarjeta>
-            </div>
-            <div className='flex flex-wrap justify-end gap-2'>
-              <Boton onClick={guardar}>Guardar cambios</Boton>
-              <Boton variante='peligro' icono={HiOutlineXMark} disabled={sel.vobo !== "Pendiente"} onClick={() => resolver(false)}>
-                Rechazar
-              </Boton>
-              <Boton variante='primario' icono={HiOutlineCheck} disabled={sel.vobo !== "Pendiente"} onClick={() => resolver(true)}>
-                Dar VoBo
-              </Boton>
-            </div>
+            ) : null}
           </div>
         ) : null}
       </div>

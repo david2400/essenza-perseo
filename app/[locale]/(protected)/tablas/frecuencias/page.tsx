@@ -9,12 +9,12 @@ import { FrecuenciasManager } from "@/modules/tablas/frecuencias";
 export const metadata: Metadata = { title: "Frecuencias y motivos" };
 
 export default async function FrecuenciasPage() {
-  let datos: Record<"frecuencias" | "motivos-retiro", Registro[]>;
+  let datos: Record<"frecuencias" | "motivos-retiro" | "tipos-periodo", Registro[]>;
   try {
-    datos = await getRegistrosVarios(["frecuencias", "motivos-retiro"] as const);
+    datos = await getRegistrosVarios(["frecuencias", "motivos-retiro", "tipos-periodo"] as const);
   } catch (e) {
     unstable_rethrow(e);
     return <ErrorCarga recurso="las frecuencias" detalle={(e as Error).message} />;
   }
-  return <FrecuenciasManager datos={datos} demo={registrosEsDemo(["frecuencias", "motivos-retiro"])} />;
+  return <FrecuenciasManager datos={datos} demo={registrosEsDemo(["frecuencias", "motivos-retiro", "tipos-periodo"])} />;
 }

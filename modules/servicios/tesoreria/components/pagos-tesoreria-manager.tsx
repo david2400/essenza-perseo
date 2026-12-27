@@ -12,7 +12,7 @@ const LIQ: IPagoTesoreria["liquidacion"][] = ["Nómina", "Prima", "Vacaciones", 
 const VACIO: IPagoTesoreriaForm = { empleadoId: 0, anio: 2026, mes: 12, periodo: "Q2", liquidacion: "Nómina", valorTesoreria: 0, valorAjuste: 0, observacion: "" };
 
 /** Pagos a funcionarios que se giran por tesorería (no por la transferencia de nómina). */
-export function PagosTesoreriaManager({ demo = true, initialData, empleados }: { demo?: boolean; initialData: IPagoTesoreria[]; empleados: IEmpleado[] }) {
+export function PagosTesoreriaManager({ demo = true, initialData, empleados }: { demo?: boolean; initialData: IPagoTesoreria[]; empleados: Pick<IEmpleado, "id" | "cedula" | "nombre">[] }) {
   const [pagos, setPagos] = React.useState(initialData);
   const panel = usePanel<IPagoTesoreria>();
   const [f, setF] = React.useState<IPagoTesoreriaForm>(VACIO);

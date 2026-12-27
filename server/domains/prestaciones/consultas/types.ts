@@ -1,0 +1,16 @@
+export type {
+  ConceptoPrestacion,
+  FuentePrestacion,
+  IAreaPrestacion,
+  ICandidatoBonificacion,
+  IDetallePrestacion,
+  IFilaListadoPrestacion,
+  IFiltroPrestacion,
+  IGrabarBonificacion,
+  ILineaPrestacion,
+  IPendientePrima,
+  IPersonaAreaPrestacion,
+  IResultadoBonificacion,
+  IResultadoCesantias,
+  IResultadoPrimas,
+} from "../types";

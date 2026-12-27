@@ -36,20 +36,53 @@ export interface IEstadisticaFuncionarios {
   mensual: { mes: number; planta: number; ingresos: number; retiros: number }[];
 }
 
-/** Horas suplementarias del periodo por funcionario (`Suplementarios`). */
-export interface ISuplementario {
+/**
+ * Fila de Programacion_Consolidado_Mes (Suplementarios del PHP). `clasificacion` "" = horas
+ * ordinarias (solo en jornadas por horas). `tipo`: "salario" = jornadas que no son por horas;
+ * "horas" = jornadas por horas, con `valorPorHoras`.
+ */
+export interface ILineaSuplementario {
+  /** Posición de la fila en la respuesta (la tabla del PHP no tiene llave propia). */
+  fila: number;
+  empleadoId: number;
+  cedula: string;
+  nombre: string;
+  clasificacion: string;
+  porcentaje: number;
+  horas: number;
+  salario: number;
+  valorHora: number;
+  valor: number;
+  valorPorHoras: number | null;
+  centro: string;
+  centroNombre: string;
+  subcentro: string;
+  subcentroNombre: string;
+  area: string;
+  cargo: string;
+  puc: string;
+  tipo: "salario" | "horas";
+}
+/** Totales del funcionario en el mes por clasificación. */
+export interface ISuplementarioEmpleado {
   empleadoId: number;
   cedula: string;
   nombre: string;
   area: string;
   cargo: string;
-  hed: number;
-  hen: number;
-  rn: number;
-  hefd: number;
-  hefn: number;
-  rdf: number;
-  valor: number;
+  horas: Record<string, number>;
+  valores: Record<string, number>;
+  totalHoras: number;
+  totalValor: number;
+}
+/** Horas suplementarias del mes (`GET /payroll/reports/supplementary`). */
+export interface ISuplementarios {
+  anio: number;
+  mes: number;
+  clasificaciones: string[];
+  salario: ILineaSuplementario[];
+  porHoras: ILineaSuplementario[];
+  empleados: ISuplementarioEmpleado[];
 }
 
 export interface IInformeIncapacidades {

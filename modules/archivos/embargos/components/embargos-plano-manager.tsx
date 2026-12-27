@@ -1,58 +1,63 @@
 "use client";
 
-import { HiOutlineArrowDownTray } from "react-icons/hi2";
-import { Boton, CeldaPie, Pagina, Tabla, Tarjeta, cop, type Columna } from "@/components/perseo";
-import type { IEmbargoPlano } from "../models/embargos.interface";
+import * as React from "react";
+import { HiOutlineArrowDownTray, HiOutlineMagnifyingGlass } from "react-icons/hi2";
+import { Aviso, Boton, Campo, GrillaKpi, Kpi, MESES, Pagina, Selector, Tarjeta, num } from "@/components/perseo";
+import { planoEmbargosServerAction } from "@/app/[locale]/(protected)/archivos/embargos/actions";
+import { descargarBase64 } from "@/modules/shared/utils/descarga";
+import { ejecutarAccion } from "@/modules/shared/utils/feedback";
+import type { IPlanoEmbargos } from "../models/embargos.interface";
 
-/** Descuentos por embargo del periodo, agrupados por juzgado, y plano para el Banco Agrario. */
-export function EmbargosPlanoManager({ initialData }: { initialData: IEmbargoPlano[] }) {
-  const columnas: Columna<IEmbargoPlano>[] = [
-    { id: "p", titulo: "Número de proceso", valor: (e) => e.proceso, celda: (e) => <span className='font-mono text-xs'>{e.proceso}</span> },
-    { id: "d", titulo: "Demandante", valor: (e) => e.demandante },
-    { id: "c", titulo: "Cédula empleado", valor: (e) => e.cedula },
-    { id: "n", titulo: "Nombre", valor: (e) => e.nombre },
-    { id: "cj", titulo: "Cuenta judicial", valor: (e) => e.cuentaJudicial },
-    { id: "v", titulo: "Valor descontado", valor: (e) => e.valor, celda: (e) => cop(e.valor), alinear: "der" },
-    { id: "pe", titulo: "Periodo", valor: (e) => e.periodo },
-  ];
-  const plano = () => {
-    const txt = initialData.map((e) => [e.cuentaJudicial, e.proceso, e.cedula, e.demandante, e.valor].join(";")).join("\n");
-    const url = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "EMBARGOS_BANCOAGRARIO_202612.txt";
-    a.click();
-    URL.revokeObjectURL(url);
+const hoy = new Date();
+const ANIOS = Array.from({ length: 5 }, (_, i) => String(hoy.getFullYear() - i));
+
+/** Plano de embargos del periodo para el Banco Agrario (ArchivosPlanos::embargos del PHP). */
+export function EmbargosPlanoManager({ demo = true }: { demo?: boolean }) {
+  const [anio, setAnio] = React.useState(String(hoy.getFullYear()));
+  const [mes, setMes] = React.useState(String(hoy.getMonth() + 1));
+  const [plano, setPlano] = React.useState<IPlanoEmbargos | null>(null);
+  const [ocupado, setOcupado] = React.useState(false);
+
+  const consultar = async () => {
+    setOcupado(true);
+    setPlano(await ejecutarAccion(() => planoEmbargosServerAction(Number(anio), Number(mes))));
+    setOcupado(false);
   };
+
   return (
-    <Pagina
-      eyebrow='Archivos planos'
-      titulo='Plano de embargos'
-      descripcion='Depósitos judiciales del periodo para consignar en el Banco Agrario.'
-      demo
-      acciones={
-        <Boton variante='primario' icono={HiOutlineArrowDownTray} disabled={!initialData.length} onClick={plano}>
-          Descargar plano Banco Agrario
-        </Boton>
-      }>
-      <Tarjeta>
-        <Tabla
-          columnas={columnas}
-          filas={initialData}
-          clave={(e) => e.id}
-          agrupar={(e) => e.juzgado}
-          buscar='Buscar empleado o proceso'
-          exportar='embargos'
-          porPagina={50}
-          pie={
-            <tr>
-              <CeldaPie colSpan={5}>Total {initialData.length} embargos</CeldaPie>
-              <CeldaPie alinear='der'>{cop(initialData.reduce((s, e) => s + e.valor, 0))}</CeldaPie>
-              <CeldaPie />
-            </tr>
-          }
-        />
+    <Pagina eyebrow='Archivos planos' titulo='Plano de embargos' descripcion='Depósitos judiciales del periodo para consignar en el Banco Agrario.' demo={demo}>
+      <Tarjeta sinPadding>
+        <div className='flex flex-wrap items-end gap-3 p-4'>
+          <Campo etiqueta='Año' htmlFor='em-anio' className='w-32'>
+            <Selector id='em-anio' value={anio} onChange={(e) => (setAnio(e.target.value), setPlano(null))} opciones={ANIOS} />
+          </Campo>
+          <Campo etiqueta='Mes' htmlFor='em-mes' className='w-44'>
+            <Selector id='em-mes' value={mes} onChange={(e) => (setMes(e.target.value), setPlano(null))} opciones={MESES.map((x, i) => ({ valor: String(i + 1), texto: x }))} />
+          </Campo>
+          <Boton variante='secundario' icono={HiOutlineMagnifyingGlass} onClick={consultar} disabled={ocupado}>
+            Consultar
+          </Boton>
+          {plano ? (
+            <Boton variante='primario' icono={HiOutlineArrowDownTray} onClick={() => descargarBase64(plano.nombre, plano.base64)} disabled={!plano.registros}>
+              Descargar {plano.nombre}
+            </Boton>
+          ) : null}
+        </div>
       </Tarjeta>
+      {plano ? (
+        <>
+          <div className='mt-4'>
+            <GrillaKpi columnas={2}>
+              <Kpi etiqueta='Embargos en el plano' valor={num(plano.registros)} />
+              <Kpi etiqueta='Archivo' valor={<span className='text-base'>{plano.nombre}</span>} />
+            </GrillaKpi>
+          </div>
+          {plano.registros === 0 ? <Aviso tono='advertencia' className='mt-4'>No hay descuentos por embargo en el periodo.</Aviso> : null}
+          <Tarjeta titulo='Contenido del plano' descripcion='Cabecera y un registro por embargo, con el ancho fijo que exige el Banco Agrario.' className='mt-4'>
+            <pre className='max-h-[28rem] overflow-auto rounded-lg bg-muted p-3 font-mono text-[11px] leading-5'>{plano.contenido}</pre>
+          </Tarjeta>
+        </>
+      ) : null}
     </Pagina>
   );
 }

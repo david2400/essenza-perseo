@@ -1,1 +1,1 @@
-export type { IEjecucion } from "../types";
+export type { AgruparEjecucion, FiltroVoBoFinal, IEjecucionDia, IFiltroEjecucion, Quincena } from "../types";

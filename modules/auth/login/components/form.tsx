@@ -2,7 +2,7 @@
 import {SubmitHandler} from 'react-hook-form';
 import {signIn} from 'next-auth/react';
 import {useRouter} from 'next/navigation';
-import Swal from 'sweetalert2';
+import {useState} from 'react';
 import {useLoginValidation} from '../schemas/login.schemas';
 import {ILogin} from '../models/login';
 import {FormLogin} from '@modules/auth/login/scenes';
@@ -42,6 +42,9 @@ export const Login = ({
   expirada?: boolean;
 }) => {
   const router = useRouter();
+  // Error del último intento, mostrado dentro del formulario (antes era un modal de sweetalert2,
+  // que agregaba ~60 kB a la primera carga de la aplicación).
+  const [errorLogin, setErrorLogin] = useState<string | null>(null);
   const initialValues: ILogin = {
     username: '',
     password: '',
@@ -50,6 +53,7 @@ export const Login = ({
   // Login real contra access_control (via next-auth, ver auth.ts). La
   // credencial NO debe registrarse en ningún log.
   const onSubmit: SubmitHandler<ILogin> = async (values: ILogin, event) => {
+    setErrorLogin(null);
     const result = await signIn('credentials', {
       username: values.username,
       password: values.password,
@@ -57,11 +61,7 @@ export const Login = ({
     });
 
     if (!result || result.error) {
-      Swal.fire({
-        title: 'No se pudo iniciar sesión',
-        text: 'Usuario o contraseña incorrectos',
-        icon: 'error',
-      });
+      setErrorLogin('Usuario o contraseña incorrectos.');
       return;
     }
 
@@ -97,6 +97,14 @@ export const Login = ({
   return (
     <AuthShell>
       {expirada && <AvisoSesionVencida />}
+      {errorLogin && (
+        <div
+          role='alert'
+          className='rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive'>
+          <p className='font-medium'>No se pudo iniciar sesión</p>
+          <p>{errorLogin}</p>
+        </div>
+      )}
       <FormLogin onSubmit={onSubmit} initialValues={initialValues} validationSchema={validationSchema} />
     </AuthShell>
   );

@@ -1,8 +1,13 @@
 "use server";
 
-import { darVoBoAction } from "@/server/domains/programacion/visto-bueno";
-import type { ITotalVoBo } from "@/server/domains/programacion/visto-bueno";
+import { aprobarVoBoAction, consultarVoBoAction, quitarVoBoAction, type IFiltroVoBo } from "@/server/domains/programacion/visto-bueno";
 
-export async function darVoBoServerAction(empleadoIds: number[]) {
-  return darVoBoAction(empleadoIds);
+export async function consultarVoBoServerAction(f: IFiltroVoBo) {
+  return consultarVoBoAction(f);
+}
+export async function aprobarVoBoServerAction(anio: number, mes: number, empleadoIds: number[]) {
+  return aprobarVoBoAction(anio, mes, empleadoIds);
+}
+export async function quitarVoBoServerAction(anio: number, mes: number, empleadoIds: number[]) {
+  return quitarVoBoAction(anio, mes, empleadoIds);
 }

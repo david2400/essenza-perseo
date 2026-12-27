@@ -10,7 +10,7 @@ import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IAsignacionServicio } from "../models/servicio.interface";
 
 /** Personal asignado a cada servicio de la clínica. */
-export function ServiciosManager({ servicios, initialData, empleados }: { servicios: Registro[]; initialData: IAsignacionServicio[]; empleados: IEmpleado[] }) {
+export function ServiciosManager({ servicios, initialData, empleados }: { servicios: Registro[]; initialData: IAsignacionServicio[]; empleados: Pick<IEmpleado, "id" | "cedula" | "nombre">[] }) {
   const activos = servicios.filter((s) => s.estado === "A").map((s) => String(s.nombre));
   const [filas, setFilas] = React.useState(initialData);
   const [servicio, setServicio] = React.useState(activos[0] ?? "");

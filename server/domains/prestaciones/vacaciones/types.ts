@@ -1,1 +1,17 @@
-export type { IEstadoVacaciones, IPeriodoVacaciones, IVacacionProgramada } from "../types";
+export type {
+  ICandidatoReintegro,
+  IEstadoVacaciones,
+  IFechaFinVacaciones,
+  IFilaProgramacionJefe,
+  IFilaReporteAsentadas,
+  IFilaReporteVacaciones,
+  IFiltroPendientesVacaciones,
+  IPendienteVacaciones,
+  IPeriodoVacaciones,
+  IProgramacionJefe,
+  IReintegro,
+  IVacacionAProgramar,
+  IVacacionProgramada,
+  IVacacionSinDisfrutar,
+  OperadorPeriodos,
+} from "../types";

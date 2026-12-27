@@ -1,1 +1,1 @@
-export type { IDeduccionForm, IDeduccionFuncionario } from "../types";
+export type { IDeduccionForm, IDeduccionFuncionario, IEmpleadoRetencion, IGuardarPerfilRetencion, IPerfilRetencion } from "../types";

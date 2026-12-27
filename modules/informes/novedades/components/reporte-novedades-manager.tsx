@@ -1,68 +1,206 @@
 "use client";
 
 import * as React from "react";
-import { CeldaPie, Estado, GrillaKpi, Kpi, Pagina, PestanaContenido, Pestanas, Selector, Tabla, Tarjeta, cop, fecha, num, type Columna } from "@/components/perseo";
-import type { IFilaReporteNovedad } from "../models/novedades.interface";
+import { HiOutlineMagnifyingGlass } from "react-icons/hi2";
+import { Boton, Campo, MESES, Pagina, PestanaContenido, Pestanas, Selector, SeleccionMultiple, TablaReporte, TablasReporte, Tarjeta } from "@/components/perseo";
+import { listadoNovedadesServerAction, novedadesPagadasServerAction, quinqueniosServerAction } from "@/app/[locale]/(protected)/informes/actions";
+import { BuscadorEmpleado, type IEmpleadoBusqueda } from "@/modules/shared/components/buscador-empleado";
+import { ejecutarAccion } from "@/modules/shared/utils/feedback";
+import { ANIOS, distintos, hoy } from "@/modules/informes/compartido/utiles";
+import type { ITablaReporte } from "../models/novedades.interface";
 
-const esBonificacion = (n: IFilaReporteNovedad) => /BONIF|Bonificaci/i.test(n.concepto);
+type Op = { valor: string; texto: string };
+const MESES_OP = MESES.map((x, i) => ({ valor: String(i + 1), texto: x }));
+/** Estados de la novedad en el legado (BuscarNovedadesPagas). */
+const ESTADOS_PAGADAS: Op[] = [
+  { valor: "A", texto: "Sin movimiento" },
+  { valor: "P", texto: "Con movimiento" },
+  { valor: "T", texto: "Terminado" },
+  { valor: "C", texto: "Cancelado" },
+];
+const ESTADOS_LISTADO: Op[] = [
+  { valor: "A", texto: "Activo" },
+  { valor: "T", texto: "Terminado" },
+  { valor: "C", texto: "Cancelado" },
+];
+const NOMINA: Op[] = [
+  { valor: "0", texto: "Todos" },
+  { valor: "1", texto: "Pagado 100%" },
+  { valor: "2", texto: "Abonado" },
+  { valor: "3", texto: "Sin abono" },
+];
+/** Tipos de concepto de novedades (getTipoConceptos del PHP). */
+const TIPOS: Op[] = [
+  { valor: "DDN", texto: "Descuentos" },
+  { valor: "EMB", texto: "Embargos" },
+  { valor: "IC", texto: "Incapacidades" },
+  { valor: "LMA", texto: "Licencias de maternidad" },
+  { valor: "LR", texto: "Licencias remuneradas" },
+  { valor: "NR", texto: "Licencias no remuneradas" },
+  { valor: "OI", texto: "Ingresos" },
+  { valor: "OID", texto: "Ingresos proporcionales a días laborados" },
+];
 
-/** Reporte de novedades del periodo agrupado por concepto, con pestaña de bonificaciones. */
-export function ReporteNovedadesManager({ initialData }: { initialData: IFilaReporteNovedad[] }) {
-  const [periodo, setPeriodo] = React.useState("todos");
-  const [area, setArea] = React.useState("");
-  const filas = initialData.filter((n) => (periodo === "todos" || n.periodo === periodo) && (!area || n.area === area));
-  const bonif = filas.filter(esBonificacion);
-  const suma = (xs: IFilaReporteNovedad[], t: string) => xs.filter((n) => n.tipo === t).reduce((s, n) => s + n.valor, 0);
-
-  const columnas: Columna<IFilaReporteNovedad>[] = [
-    { id: "c", titulo: "Cédula", valor: (n) => n.cedula },
-    { id: "n", titulo: "Nombre", valor: (n) => n.nombre, celda: (n) => <span className='font-medium text-foreground'>{n.nombre}</span> },
-    { id: "a", titulo: "Área", valor: (n) => n.area },
-    { id: "fi", titulo: "Fecha inicial", valor: (n) => n.fechaInicial, celda: (n) => fecha(n.fechaInicial) },
-    { id: "ff", titulo: "Fecha final", valor: (n) => n.fechaFinal ?? "", celda: (n) => (n.fechaFinal ? fecha(n.fechaFinal) : "—") },
-    { id: "q", titulo: "Cantidad", valor: (n) => n.cantidad, alinear: "der" },
-    { id: "v", titulo: "Valor", valor: (n) => n.valor, celda: (n) => <span className={n.tipo === "Deducción" ? "text-destructive" : ""}>{cop(n.valor)}</span>, alinear: "der" },
-    { id: "u", titulo: "Usuario", valor: (n) => n.usuario },
-    { id: "e", titulo: "Estado", valor: (n) => n.estado, celda: (n) => <Estado valor={n.estado} /> },
-  ];
-  const pie = (xs: IFilaReporteNovedad[]) => (
-    <tr>
-      <CeldaPie colSpan={6}>{num(xs.length)} novedades</CeldaPie>
-      <CeldaPie alinear='der'>{cop(xs.reduce((s, n) => s + (n.tipo === "Deducción" ? -n.valor : n.valor), 0))}</CeldaPie>
-      <CeldaPie colSpan={2} />
-    </tr>
-  );
-
+function Periodo({ prefijo, anio, mes, setAnio, setMes }: { prefijo: string; anio: string; mes: string; setAnio: (v: string) => void; setMes: (v: string) => void }) {
   return (
-    <Pagina
-      eyebrow='Informes'
-      titulo='Reporte de novedades'
-      descripcion='Novedades registradas en el periodo, agrupadas por concepto.'
-      demo
-      acciones={
-        <>
-          <Selector aria-label='Periodo' className='w-44' value={periodo} onChange={(e) => setPeriodo(e.target.value)} opciones={[{ valor: "todos", texto: "Diciembre 2026" }, "Diciembre Q1", "Diciembre Q2"]} />
-          <Selector aria-label='Área' className='w-48' value={area} onChange={(e) => setArea(e.target.value)} vacio='Todas las áreas' opciones={[...new Set(initialData.map((n) => n.area))].sort()} />
-        </>
-      }>
-      <GrillaKpi columnas={4}>
-        <Kpi etiqueta='Novedades' valor={num(filas.length)} />
-        <Kpi etiqueta='Devengos' valor={cop(suma(filas, "Devengo"))} tono='exito' />
-        <Kpi etiqueta='Deducciones' valor={cop(suma(filas, "Deducción"))} tono='peligro' />
-        <Kpi etiqueta='Bonificaciones' valor={cop(bonif.reduce((s, n) => s + n.valor, 0))} />
-      </GrillaKpi>
-      <Pestanas defecto='todas' items={[{ valor: "todas", texto: "Novedades", conteo: filas.length }, { valor: "bonif", texto: "Bonificaciones", conteo: bonif.length }]}>
-        <PestanaContenido valor='todas'>
-          <Tarjeta>
-            <Tabla columnas={columnas} filas={filas} clave={(n) => n.id} agrupar={(n) => n.concepto} buscar='Buscar empleado o concepto' exportar='reporte-novedades' porPagina={100} densa pie={pie(filas)} />
-          </Tarjeta>
+    <>
+      <Campo etiqueta='Año' htmlFor={`${prefijo}-anio`}>
+        <Selector id={`${prefijo}-anio`} value={anio} onChange={(e) => setAnio(e.target.value)} opciones={ANIOS} />
+      </Campo>
+      <Campo etiqueta='Mes' htmlFor={`${prefijo}-mes`}>
+        <Selector id={`${prefijo}-mes`} value={mes} onChange={(e) => setMes(e.target.value)} opciones={MESES_OP} />
+      </Campo>
+    </>
+  );
+}
+
+/** Reportes de novedades (ReportesNovedades del PHP): novedades pagadas, consulta de novedades y quinquenios. */
+export function ReporteNovedadesManager({ demo = true, unidades, areas, empleados }: { demo?: boolean; unidades: Op[]; areas: Op[]; empleados: IEmpleadoBusqueda[] }) {
+  return (
+    <Pagina eyebrow='Informes' titulo='Reporte de novedades' descripcion='Novedades del mes contra lo aplicado en nómina, consulta de novedades y quinquenios.' demo={demo}>
+      <Pestanas
+        defecto='pagadas'
+        items={[
+          { valor: "pagadas", texto: "Novedades pagadas" },
+          { valor: "listado", texto: "Consulta de novedades" },
+          { valor: "quinquenios", texto: "Quinquenios" },
+        ]}>
+        <PestanaContenido valor='pagadas'>
+          <NovedadesPagadas unidades={unidades} />
         </PestanaContenido>
-        <PestanaContenido valor='bonif'>
-          <Tarjeta>
-            <Tabla columnas={columnas} filas={bonif} clave={(n) => n.id} agrupar={(n) => n.area} buscar='Buscar empleado' exportar='reporte-bonificaciones' pie={pie(bonif)} />
-          </Tarjeta>
+        <PestanaContenido valor='listado'>
+          <ListadoNovedades unidades={unidades} areas={areas} empleados={empleados} />
+        </PestanaContenido>
+        <PestanaContenido valor='quinquenios'>
+          <Quinquenios />
         </PestanaContenido>
       </Pestanas>
     </Pagina>
+  );
+}
+
+function NovedadesPagadas({ unidades }: { unidades: Op[] }) {
+  const [anio, setAnio] = React.useState(String(hoy.getFullYear()));
+  const [mes, setMes] = React.useState(String(hoy.getMonth() + 1));
+  const [sel, setSel] = React.useState<string[]>([]);
+  const [estados, setEstados] = React.useState(["A", "P", "T"]);
+  const [nomina, setNomina] = React.useState("0");
+  const [tipos, setTipos] = React.useState<string[]>([]);
+  const [conceptos, setConceptos] = React.useState<string[]>([]);
+  const [opcionesConceptos, setOpcionesConceptos] = React.useState<Op[]>([]);
+  const [tablas, setTablas] = React.useState<ITablaReporte[] | null>(null);
+  const [ocupado, setOcupado] = React.useState(false);
+
+  const buscar = async () => {
+    setOcupado(true);
+    const r = await ejecutarAccion(() => novedadesPagadasServerAction(Number(anio), Number(mes), { unidades: sel.map(Number), estados, tiposConcepto: tipos, conceptos: conceptos.map(Number), nomina: Number(nomina) as 0 | 1 | 2 | 3 }));
+    setOcupado(false);
+    setTablas(r);
+    if (r && !conceptos.length) setOpcionesConceptos(distintos(r[0] ?? null, "id_concepto", "concepto"));
+  };
+
+  return (
+    <div className='space-y-4'>
+      <Tarjeta>
+        <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end'>
+          <Campo etiqueta='Unidades' htmlFor='np-uni'>
+            <SeleccionMultiple id='np-uni' opciones={unidades} valor={sel} alCambiar={setSel} vacio='Todas' />
+          </Campo>
+          <Campo etiqueta='Estados' htmlFor='np-est'>
+            <SeleccionMultiple id='np-est' opciones={ESTADOS_PAGADAS} valor={estados} alCambiar={setEstados} vacio='Todos' />
+          </Campo>
+          <Campo etiqueta='Nómina' htmlFor='np-nom'>
+            <Selector id='np-nom' value={nomina} onChange={(e) => setNomina(e.target.value)} opciones={NOMINA} />
+          </Campo>
+          <Campo etiqueta='Tipo conceptos' htmlFor='np-tip'>
+            <SeleccionMultiple id='np-tip' opciones={TIPOS} valor={tipos} alCambiar={setTipos} vacio='Todos' />
+          </Campo>
+          <Campo etiqueta='Conceptos' htmlFor='np-con' ayuda={opcionesConceptos.length ? undefined : "Consulte una vez para listar los conceptos del mes."}>
+            <SeleccionMultiple id='np-con' opciones={opcionesConceptos} valor={conceptos} alCambiar={setConceptos} vacio='Todos' buscar />
+          </Campo>
+          <Periodo prefijo='np' anio={anio} mes={mes} setAnio={setAnio} setMes={setMes} />
+          <Boton variante='primario' icono={HiOutlineMagnifyingGlass} onClick={buscar} disabled={ocupado}>
+            Buscar
+          </Boton>
+        </div>
+      </Tarjeta>
+      {tablas ? <TablasReporte tablas={tablas} /> : null}
+    </div>
+  );
+}
+
+function ListadoNovedades({ unidades, areas, empleados }: { unidades: Op[]; areas: Op[]; empleados: IEmpleadoBusqueda[] }) {
+  const [anio, setAnio] = React.useState(String(hoy.getFullYear()));
+  const [mes, setMes] = React.useState(String(hoy.getMonth() + 1));
+  const [sel, setSel] = React.useState<string[]>([]);
+  const [selAreas, setSelAreas] = React.useState<string[]>([]);
+  const [empleado, setEmpleado] = React.useState<IEmpleadoBusqueda | null>(null);
+  const [estados, setEstados] = React.useState(["A"]);
+  const [conceptos, setConceptos] = React.useState<string[]>([]);
+  const [opcionesConceptos, setOpcionesConceptos] = React.useState<Op[]>([]);
+  const [tabla, setTabla] = React.useState<ITablaReporte | null>(null);
+  const [ocupado, setOcupado] = React.useState(false);
+
+  const buscar = async () => {
+    setOcupado(true);
+    const r = await ejecutarAccion(() => listadoNovedadesServerAction(Number(anio), Number(mes), { unidades: sel.map(Number), areas: selAreas.map(Number), empleadoId: empleado?.id ?? null, estados, conceptos: conceptos.map(Number) }));
+    setOcupado(false);
+    setTabla(r);
+    if (r && !conceptos.length) setOpcionesConceptos(distintos(r, "id_concepto", "concepto"));
+  };
+
+  return (
+    <div className='space-y-4'>
+      <Tarjeta>
+        <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end'>
+          <Campo etiqueta='Unidades' htmlFor='nl-uni'>
+            <SeleccionMultiple id='nl-uni' opciones={unidades} valor={sel} alCambiar={setSel} vacio='Todas' />
+          </Campo>
+          <Campo etiqueta='Áreas' htmlFor='nl-are'>
+            <SeleccionMultiple id='nl-are' opciones={areas} valor={selAreas} alCambiar={setSelAreas} vacio='Todas' buscar />
+          </Campo>
+          <Campo etiqueta='Empleado' htmlFor='nl-emp'>
+            <BuscadorEmpleado id='nl-emp' empleados={empleados} alElegir={setEmpleado} />
+          </Campo>
+          <Campo etiqueta='Estados' htmlFor='nl-est'>
+            <SeleccionMultiple id='nl-est' opciones={ESTADOS_LISTADO} valor={estados} alCambiar={setEstados} vacio='Todos' />
+          </Campo>
+          <Campo etiqueta='Conceptos' htmlFor='nl-con'>
+            <SeleccionMultiple id='nl-con' opciones={opcionesConceptos} valor={conceptos} alCambiar={setConceptos} vacio='Todos' buscar />
+          </Campo>
+          <Periodo prefijo='nl' anio={anio} mes={mes} setAnio={setAnio} setMes={setMes} />
+          <Boton variante='primario' icono={HiOutlineMagnifyingGlass} onClick={buscar} disabled={ocupado}>
+            Buscar
+          </Boton>
+        </div>
+      </Tarjeta>
+      {tabla ? <TablaReporte tabla={tabla} exportar={`novedades-${anio}-${mes}`} /> : null}
+    </div>
+  );
+}
+
+/** Bonificaciones de quinquenio (ReportesNovedades::bonificaciones). */
+function Quinquenios() {
+  const [anio, setAnio] = React.useState(String(hoy.getFullYear()));
+  const [mes, setMes] = React.useState(String(hoy.getMonth() + 1));
+  const [tablas, setTablas] = React.useState<ITablaReporte[] | null>(null);
+  const [ocupado, setOcupado] = React.useState(false);
+  const buscar = async () => {
+    setOcupado(true);
+    setTablas(await ejecutarAccion(() => quinqueniosServerAction(Number(anio), Number(mes))));
+    setOcupado(false);
+  };
+  return (
+    <div className='space-y-4'>
+      <Tarjeta>
+        <div className='flex flex-wrap items-end gap-3'>
+          <Periodo prefijo='qq' anio={anio} mes={mes} setAnio={setAnio} setMes={setMes} />
+          <Boton variante='primario' icono={HiOutlineMagnifyingGlass} onClick={buscar} disabled={ocupado}>
+            Buscar
+          </Boton>
+        </div>
+      </Tarjeta>
+      {tablas ? <TablasReporte tablas={tablas} /> : null}
+    </div>
   );
 }

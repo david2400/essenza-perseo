@@ -13,8 +13,12 @@ import {
   externosMenuAction,
   reporteEntregasMenuAction,
   reporteExternosMenuAction,
+  centrosNovedadesMenuAction,
+  subcentrosNovedadesMenuAction,
+  consultarNovedadesMenuAction,
+  grabarNovedadesMenuAction,
 } from "@/server/domains/servicios/vale-menu";
-import type { IParametroContableMenu } from "@/server/domains/servicios/vale-menu";
+import type { IFiltroNovedadesMenu, IParametroContableMenu } from "@/server/domains/servicios/vale-menu";
 
 export async function calendarioMenuServerAction(empleadoId: number, anio: number, mes: number) {
   return calendarioMenuAction(empleadoId, anio, mes);
@@ -51,4 +55,17 @@ export async function reporteEntregasMenuServerAction(meses: number[], fecha: st
 }
 export async function reporteExternosMenuServerAction(meses: number[]) {
   return reporteExternosMenuAction(meses);
+}
+
+export async function centrosNovedadesMenuServerAction() {
+  return centrosNovedadesMenuAction();
+}
+export async function subcentrosNovedadesMenuServerAction(centros: string[]) {
+  return subcentrosNovedadesMenuAction(centros);
+}
+export async function consultarNovedadesMenuServerAction(f: IFiltroNovedadesMenu) {
+  return consultarNovedadesMenuAction(f);
+}
+export async function grabarNovedadesMenuServerAction(f: IFiltroNovedadesMenu, fechaNovedad: string) {
+  return grabarNovedadesMenuAction(f, fechaNovedad);
 }

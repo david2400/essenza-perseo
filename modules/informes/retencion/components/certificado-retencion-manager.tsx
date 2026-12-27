@@ -26,7 +26,7 @@ const APORTES: { k: keyof ICertificado220; t: string; n: number }[] = [
 ];
 
 /** Certificado de ingresos y retenciones por rentas de trabajo (formulario 220) y retención mensual. */
-export function CertificadoRetencionManager({ empleados }: { empleados: IEmpleado[] }) {
+export function CertificadoRetencionManager({ empleados }: { empleados: Pick<IEmpleado, "id" | "cedula" | "nombre">[] }) {
   const [id, setId] = React.useState("");
   const [anio, setAnio] = React.useState(2026);
   const [c, setC] = React.useState<ICertificado220 | null>(null);

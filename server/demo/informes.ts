@@ -1,7 +1,7 @@
 /** @format */
 
 import "server-only";
-import type { ICertificado220, IConteo, IEstadisticaFuncionarios, IFilaNominaArea, IFilaReporteNovedad, IInformeIncapacidades, ISuplementario } from "@/server/domains/informes/types";
+import type { ICertificado220, IConteo, IEstadisticaFuncionarios, IFilaNominaArea, IFilaReporteNovedad, IInformeIncapacidades, ILineaSuplementario, ISuplementarioEmpleado, ISuplementarios } from "@/server/domains/informes/types";
 import { ACTIVOS, AREAS, EMPLEADOS, SMLV_2026, azar, empleadoPorId, entre, redondear } from "./base";
 import { INCAPACIDADES, NOVEDADES } from "./nomina";
 
@@ -69,12 +69,64 @@ export const ESTADISTICA_FUNCIONARIOS: IEstadisticaFuncionarios = {
   }),
 };
 
-export const SUPLEMENTARIOS: ISuplementario[] = ACTIVOS.filter((e, i) => i % 3 === 0 || /IPS|Parque/.test(e.area)).map((e) => {
-  const h = { hed: entre(r, 0, 14), hen: entre(r, 0, 8), rn: entre(r, 0, 30), hefd: entre(r, 0, 8), hefn: entre(r, 0, 4), rdf: entre(r, 0, 16) };
-  const vh = e.salario / 220;
-  const valor = Math.round(vh * (h.hed * 1.25 + h.hen * 1.75 + h.rn * 0.35 + h.hefd * 2 + h.hefn * 2.5 + h.rdf * 0.8));
-  return { empleadoId: e.id, cedula: e.cedula, nombre: e.nombre, area: e.area, cargo: e.cargo, ...h, valor };
-});
+/** Porcentaje de cada clasificación de pro_horas (en la fila real viene de los parámetros de nómina). */
+const PORCENTAJES: Record<string, number> = { HED: 125, HEN: 175, HN: 35, FE: 75, HFN: 110, HEFD: 200, HEFN: 250 };
+
+/** Suplementarios de ejemplo con la forma de Programacion_Consolidado_Mes y las fórmulas del PHP. */
+export function suplementariosDemo(anio: number, mes: number): ISuplementarios {
+  const rr = azar(anio * 100 + mes);
+  const lineas: ILineaSuplementario[] = [];
+  ACTIVOS.filter((_, i) => i % 3 === 0).forEach((e, i) => {
+    const porHoras = i % 7 === 0;
+    const valorHora = porHoras ? Math.round(e.salario / 230) : 0;
+    const clases = Object.keys(PORCENTAJES).filter(() => rr() < 0.45);
+    if (porHoras) clases.unshift("");
+    for (const c of clases) {
+      const horas = c === "" ? entre(rr, 40, 120) : entre(rr, 1, 16);
+      const porcentaje = c === "" ? 0 : PORCENTAJES[c]!;
+      const valor = Math.ceil((e.salario / 230) * horas * (porcentaje / 100));
+      lineas.push({
+        fila: lineas.length,
+        empleadoId: e.id,
+        cedula: e.cedula,
+        nombre: e.nombre,
+        clasificacion: c,
+        porcentaje,
+        horas,
+        salario: e.salario,
+        valorHora,
+        valor,
+        valorPorHoras: porHoras ? Math.ceil(horas * valorHora * (porcentaje === 0 ? 1 : porcentaje / 100)) : null,
+        centro: "10",
+        centroNombre: "Administración",
+        subcentro: "01",
+        subcentroNombre: e.area,
+        area: e.area,
+        cargo: e.cargo,
+        puc: "510515",
+        tipo: porHoras ? "horas" : "salario",
+      });
+    }
+  });
+  const empleados = new Map<number, ISuplementarioEmpleado>();
+  for (const l of lineas) {
+    const x = empleados.get(l.empleadoId) ?? { empleadoId: l.empleadoId, cedula: l.cedula, nombre: l.nombre, area: l.area, cargo: l.cargo, horas: {}, valores: {}, totalHoras: 0, totalValor: 0 };
+    const v = l.valorPorHoras ?? l.valor;
+    x.horas[l.clasificacion] = (x.horas[l.clasificacion] ?? 0) + l.horas;
+    x.valores[l.clasificacion] = (x.valores[l.clasificacion] ?? 0) + v;
+    x.totalHoras += l.horas;
+    x.totalValor += v;
+    empleados.set(l.empleadoId, x);
+  }
+  return {
+    anio,
+    mes,
+    clasificaciones: [...new Set(lineas.map((l) => l.clasificacion))],
+    salario: lineas.filter((l) => l.tipo === "salario"),
+    porHoras: lineas.filter((l) => l.tipo === "horas"),
+    empleados: [...empleados.values()],
+  };
+}
 
 export const INFORME_INCAPACIDADES: IInformeIncapacidades = {
   diasPorMes: Array.from({ length: 12 }, (_, i) => entre(r, 60, 180) + (i === 11 ? INCAPACIDADES.reduce((s, x) => s + x.dias, 0) : 0)),

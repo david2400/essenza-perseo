@@ -2,8 +2,8 @@
 
 import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
-import { valeMenuRepository as r } from "./repository";
-import type { ICategoriaMenu, IParametroContableMenu, IReporteEntregasMenu, IReporteExternosMenu, IResultadoCausacionMenu, IValeMenu } from "./types";
+import { novedadesMenuRepository as nm, valeMenuRepository as r } from "./repository";
+import type { IConsultaNovedadesMenu, IFiltroNovedadesMenu, IResultadoNovedadesMenu, ICategoriaMenu, IParametroContableMenu, IReporteEntregasMenu, IReporteExternosMenu, IResultadoCausacionMenu, IValeMenu } from "./types";
 
 async function ejecutar<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
@@ -55,4 +55,17 @@ export async function reporteEntregasMenuAction(meses: number[], fecha: string |
 }
 export async function reporteExternosMenuAction(meses: number[]): Promise<ActionResult<IReporteExternosMenu[]>> {
   return ejecutar(() => r.reporteExternos(meses));
+}
+
+export async function centrosNovedadesMenuAction(): Promise<ActionResult<string[]>> {
+  return ejecutar(() => nm.centros());
+}
+export async function subcentrosNovedadesMenuAction(centros: string[]): Promise<ActionResult<{ centro: string; subcentro: string }[]>> {
+  return ejecutar(() => nm.subcentros(centros));
+}
+export async function consultarNovedadesMenuAction(f: IFiltroNovedadesMenu): Promise<ActionResult<IConsultaNovedadesMenu>> {
+  return ejecutar(() => nm.consultar(f));
+}
+export async function grabarNovedadesMenuAction(f: IFiltroNovedadesMenu, fechaNovedad: string): Promise<ActionResult<IResultadoNovedadesMenu>> {
+  return ejecutar(() => nm.grabar(f, fechaNovedad));
 }

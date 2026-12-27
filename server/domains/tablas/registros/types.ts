@@ -9,7 +9,7 @@ export type Registro = Record<string, string | number | boolean | null | undefin
 export const TIPOS_REGISTRO = [
   "unidades", "areas", "cargos", "tipos-contrato", "jornadas", "servicios",
   "eps", "afp", "cesantias", "cajas", "arl", "tarifas-arl",
-  "frecuencias", "motivos-retiro",
+  "frecuencias", "motivos-retiro", "tipos-periodo",
   "estado-civil", "parentescos", "tipos-estudio", "habitos", "antecedentes", "calificador", "opciones-calificador", "profesiones", "bancos", "documentos",
   "ciudades", "centros-trabajo", "centros", "subcentros",
   "conceptos",

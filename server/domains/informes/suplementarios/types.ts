@@ -1,1 +1,1 @@
-export type { ISuplementario } from "../types";
+export type { ILineaSuplementario, ISuplementarioEmpleado, ISuplementarios } from "../types";

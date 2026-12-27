@@ -2,17 +2,10 @@ import "server-only";
 
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { perseoFetch } from "@/server/lib/server-fetch";
-import { PRIMAS, QUINQUENIOS } from "@/server/demo/prestaciones";
-import type { IPrima, IQuinquenio } from "./types";
+import { PRIMAS } from "@/server/demo/prestaciones";
 
 /** Prima de servicios, prima extralegal y quinquenios. */
 export const primaRepository = {
-  async list(): Promise<IPrima[]> {
-    return PRIMAS;
-  },
-  async quinquenios(): Promise<IQuinquenio[]> {
-    return QUINQUENIOS;
-  },
   async generar(anio: number, semestre: number): Promise<{ anio: number; semestre: number; funcionarios: number }> {
     if (!modoDemo()) {
       // SocialBenefitsController: generación de prima (clase P) del semestre para todos los empleados.

@@ -1,1 +1,1 @@
-export type { IFilaReporteNovedad } from "@/server/domains/informes/types";
+export type { IFiltroListadoNovedades, IFiltroNovedadesPagadas, ITablaReporte } from "@/server/domains/informes/reportes/types";

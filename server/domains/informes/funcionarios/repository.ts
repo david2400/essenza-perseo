@@ -1,11 +1,4 @@
 import "server-only";
 
-import { ESTADISTICA_FUNCIONARIOS } from "@/server/demo/informes";
-import type { IEstadisticaFuncionarios } from "./types";
-
-/** Estadística de funcionarios (formato 005A). */
-export const estadisticaFuncionariosRepository = {
-  async obtener(): Promise<IEstadisticaFuncionarios> {
-    return ESTADISTICA_FUNCIONARIOS;
-  },
-};
+/** La estadística 2005A se sirve desde informes/reportes (perseo_java /payroll/outputs/reports/statistics-2005a). */
+export {};

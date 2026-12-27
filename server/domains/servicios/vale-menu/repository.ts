@@ -2,11 +2,15 @@ import "server-only";
 
 import { ACTIVOS, CENTROS } from "@/server/demo/base";
 import { modoDemo } from "@/server/lib/fuente-datos";
-import { getEmpleados } from "@/server/domains/gestion-humana/empleados";
+import { getEmpleadosResumen } from "@/server/domains/gestion-humana/empleados";
 import { ServerApiError } from "@/server/lib/types";
-import { valeMenuPerseo } from "./perseo";
+import { novedadesMenuPerseo, valeMenuPerseo } from "./perseo";
 import type {
   ICategoriaMenu,
+  IConsultaNovedadesMenu,
+  IFilaNovedadMenu,
+  IFiltroNovedadesMenu,
+  IResultadoNovedadesMenu,
   ICentroMenu,
   IEmpleadoMenu,
   IParametroContableMenu,
@@ -55,7 +59,7 @@ const categoriaDemo = (id: number): ICategoriaMenu => {
 export const valeMenuRepository = {
   async empleados(): Promise<IEmpleadoMenu[]> {
     // La lista sale de empleados activos; en perseo_java la autorización valida que el empleado esté activo.
-    return (await getEmpleados()).filter((e) => e.estado === "Activo").map((e) => ({ id: e.id, cedula: e.cedula, nombre: e.nombre }));
+    return (await getEmpleadosResumen()).filter((e) => e.estado === "Activo").map((e) => ({ id: e.id, cedula: e.cedula, nombre: e.nombre }));
   },
   async centros(): Promise<ICentroMenu[]> {
     if (!modoDemo()) return valeMenuPerseo.centros();
@@ -144,5 +148,69 @@ export const valeMenuRepository = {
   async reporteExternos(meses: number[]): Promise<IReporteExternosMenu[]> {
     if (!modoDemo()) return valeMenuPerseo.reporteExternos(meses);
     return [];
+  },
+};
+
+/** Vales que entran al informe de NovedadesMenu: sin novedad y con el filtro (el rango solo si vienen las dos fechas). */
+const filtrarNovedad = (f: IFiltroNovedadesMenu) =>
+  vales.filter(
+    (v) =>
+      v.novedadId === null &&
+      f.centros.includes(v.centro) &&
+      (!f.subcentros.length || f.subcentros.includes(v.subcentro)) &&
+      (!f.estados.length || f.estados.includes(v.estado)) &&
+      (!f.desde || !f.hasta || (v.fecha >= f.desde && v.fecha <= f.hasta)),
+  );
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+let novedadDemo = 5000;
+
+export const novedadesMenuRepository = {
+  async centros(): Promise<string[]> {
+    if (!modoDemo()) return novedadesMenuPerseo.centros();
+    return centrosDemo.map((c) => c.codigo);
+  },
+  async subcentros(centros: string[]): Promise<{ centro: string; subcentro: string }[]> {
+    if (!modoDemo()) return novedadesMenuPerseo.subcentros(centros);
+    return centrosDemo.filter((c) => centros.includes(c.codigo)).flatMap((c) => c.subcentros.map((s) => ({ centro: c.codigo, subcentro: s.codigo })));
+  },
+  async consultar(f: IFiltroNovedadesMenu): Promise<IConsultaNovedadesMenu> {
+    if (!f.centros.length) throw new ServerApiError({ message: "Seleccione al menos un centro.", status: 400 });
+    if (!modoDemo()) return novedadesMenuPerseo.consultar(f);
+    const xs = filtrarNovedad(f);
+    const fila = (v: IValeMenu): IFilaNovedadMenu => {
+      const e = ACTIVOS.find((a) => a.id === v.empleadoId);
+      return { cantidad: null, empleadoId: v.empleadoId, cedula: v.cedula, nombre: e?.nombre ?? "", cargo: e?.cargo ?? "", centro: v.centro, subcentro: v.subcentro, fecha: v.fecha, valor: v.valor, estado: v.estado, observacion: v.observacion, causado: v.causado, tipoEmpleado: v.tipoEmpleado };
+    };
+    const puedeGrabar = xs.length > 0 && f.estados.length === 1 && f.estados[0] === "E" && xs.every((v) => v.causado);
+    if (!f.estados.length) return { agrupado: false, puedeGrabar: false, filas: xs.sort((a, b) => b.fecha.localeCompare(a.fecha)).map(fila) };
+    const g = new Map<string, IFilaNovedadMenu>();
+    for (const v of xs) {
+      const k = [v.empleadoId, v.subcentro, v.valor, v.estado, v.observacion, v.causado].join("|");
+      const a = g.get(k) ?? { ...fila(v), fecha: null, cantidad: 0, valor: 0 };
+      g.set(k, { ...a, cantidad: (a.cantidad ?? 0) + 1, valor: a.valor + v.valor });
+    }
+    return { agrupado: true, puedeGrabar, filas: [...g.values()].sort((a, b) => b.nombre.localeCompare(a.nombre)) };
+  },
+  async grabar(f: IFiltroNovedadesMenu, fechaNovedad: string): Promise<IResultadoNovedadesMenu> {
+    if (!f.centros.length) throw new ServerApiError({ message: "Seleccione al menos un centro.", status: 400 });
+    if (!ISO.test(f.desde) || !ISO.test(f.hasta) || !ISO.test(fechaNovedad)) throw new ServerApiError({ message: "Las fechas inicial, final y de la novedad son obligatorias.", status: 400 });
+    if (!modoDemo()) return novedadesMenuPerseo.grabar(f, fechaNovedad);
+    const sel = filtrarNovedad({ ...f, estados: ["E"] }).filter((v) => v.causado && v.tipoEmpleado !== "2");
+    if (!sel.length) throw new ServerApiError({ message: "No hay vales entregados y causados para grabar.", status: 404 });
+    const porEmpleado = new Map<number, number>();
+    sel.forEach((v) => porEmpleado.set(v.empleadoId, (porEmpleado.get(v.empleadoId) ?? 0) + v.valor));
+    const novedades = [...porEmpleado.entries()].map(([empleadoId, valor]) => ({ empleadoId, cedula: sel.find((v) => v.empleadoId === empleadoId)!.cedula, novedadId: ++novedadDemo, valor: Math.trunc(valor), cuota: Math.ceil(valor / 2), cuotas: 2 }));
+    // Como el PHP: marca todos los vales pendientes (E y causados) de esos empleados, no solo los del filtro.
+    let marcados = 0;
+    vales = vales.map((v) => {
+      const nov = novedades.find((x) => x.empleadoId === v.empleadoId);
+      if (nov && v.novedadId === null && v.estado === "E" && v.causado) {
+        marcados++;
+        return { ...v, novedadId: nov.novedadId };
+      }
+      return v;
+    });
+    const total = novedades.reduce((s, x) => s + x.valor, 0);
+    return { novedades, valesMarcados: marcados, externos: 0, encabezadoId: 1, debito: total, credito: total, sinEquivalencia: 0, resultadoSiesa: "Simulado (modo demo)" };
   },
 };

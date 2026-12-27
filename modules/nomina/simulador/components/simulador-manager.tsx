@@ -4,13 +4,14 @@ import * as React from "react";
 import { HiOutlineCalculator } from "react-icons/hi2";
 import { Boton, Campo, Entrada, Interruptor, Kpi, Pagina, BarrasH, Tarjeta, cop, num } from "@/components/perseo";
 import type { IEmpleado } from "@/server/domains/gestion-humana/empleados/types";
+import type { CampoSelector } from "@/server/domains/gestion-humana/empleados/lista";
 import { simularLiquidacionServerAction } from "@/app/[locale]/(protected)/nomina/liquidacion/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { SelectorEmpleado } from "../../shared";
 import type { ISimulacion } from "../../liquidacion/models/liquidacion.interface";
 
 /** Simulador de liquidación: estima prestaciones e indemnización a una fecha de retiro. */
-export function SimuladorManager({ empleados }: { empleados: IEmpleado[] }) {
+export function SimuladorManager({ empleados }: { empleados: Pick<IEmpleado, CampoSelector>[] }) {
   const [empleadoId, setEmpleadoId] = React.useState("");
   const [fechaRetiro, setFechaRetiro] = React.useState("2026-12-31");
   const [justaCausa, setJustaCausa] = React.useState(false);

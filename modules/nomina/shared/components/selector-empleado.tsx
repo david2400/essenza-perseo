@@ -2,9 +2,10 @@
 
 import { Avatar, Campo, Pill, Selector, Tarjeta, cop, fecha } from "@/components/perseo";
 import type { IEmpleado } from "@/server/domains/gestion-humana/empleados/types";
+import type { CampoSelector } from "@/server/domains/gestion-humana/empleados/lista";
 
 /** Selector de empleado con su ficha resumida (cargo, contrato, salario). */
-export function SelectorEmpleado({ empleados, valor, alCambiar, titulo = "Empleado" }: { empleados: IEmpleado[]; valor: string; alCambiar: (id: string) => void; titulo?: string }) {
+export function SelectorEmpleado({ empleados, valor, alCambiar, titulo = "Empleado" }: { empleados: Pick<IEmpleado, CampoSelector>[]; valor: string; alCambiar: (id: string) => void; titulo?: string }) {
   const e = empleados.find((x) => String(x.id) === valor);
   return (
     <Tarjeta titulo={titulo}>

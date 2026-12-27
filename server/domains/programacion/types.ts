@@ -1,71 +1,209 @@
 /** @format */
 
-/** Códigos de turno de la programación (Programacion del PHP). */
-export const TURNOS = {
-  M: { texto: "Mañana", horas: 6, inicio: "07:00", fin: "13:00" },
-  T: { texto: "Tarde", horas: 6, inicio: "13:00", fin: "19:00" },
-  N: { texto: "Noche", horas: 12, inicio: "19:00", fin: "07:00" },
-  C: { texto: "Corrido", horas: 12, inicio: "07:00", fin: "19:00" },
-  D: { texto: "Descanso", horas: 0, inicio: "", fin: "" },
-  V: { texto: "Vacaciones", horas: 0, inicio: "", fin: "" },
-  I: { texto: "Incapacidad", horas: 0, inicio: "", fin: "" },
-} as const;
-export type CodigoTurno = keyof typeof TURNOS;
+/**
+ * Programación de turnos contra perseo_java (/payroll/schedules y /payroll/schedule-locks),
+ * equivalente a Programacion_controller y ProgramacionBloqueo_controller del PHP de hvempleado.
+ * Las fechas y horas llegan como LocalDateTime sin zona ("2026-12-01T07:00:00"): se leen como
+ * texto para no correrlas por la zona horaria del servidor o del navegador.
+ */
 
-export interface IProgramacionEmpleado {
-  empleadoId: number;
-  nombre: string;
-  cargo: string;
-  area: string;
-  /** Turno por día del mes (índice 0 = día 1). */
-  dias: CodigoTurno[];
-}
-export interface IProgramacion {
-  anio: number;
-  mes: number;
-  area: string;
-  bloqueada: boolean;
-  empleados: IProgramacionEmpleado[];
+/* Horario ----------------------------------------------------------------------------------------*/
+
+/** Estado del turno en Programacion: A y P cuentan; C es anulado (el VoBo no lo copia). */
+export const ESTADOS_TURNO: Record<string, string> = { A: "Activo", P: "Pendiente", C: "Anulado" };
+
+/** Un turno: intervalo de la tabla Programacion. Un día puede tener varios. */
+export interface ITurno {
+  id: number;
+  tipo: string;
+  /** "AAAA-MM-DDTHH:MM:SS" */
+  inicio: string;
+  fin: string;
+  minutos: number;
+  horaExtra: string;
+  estado: string;
+  cruzado: string;
+  periodoCruzado: string;
+  /** Usuario que dio el visto bueno de la programación; null sin VoBo. */
+  voBo: string | null;
+  fechaVoBo: string | null;
+  voBoFinal: string | null;
+  fechaVoBoFinal: string | null;
+  centro: string;
+  subcentro: string;
+  observacion: string;
 }
 
-export interface ITotalVoBo {
+export interface IEmpleadoTurnos {
   empleadoId: number;
-  codigo: string;
   cedula: string;
   nombre: string;
-  hed: number;
-  hen: number;
-  fe: number;
-  hfn: number;
-  hn: number;
-  hefd: number;
-  hefn: number;
+  externo: boolean;
+  unidadId: number | null;
+  cargoId: number | null;
+  areaId: number | null;
+  programadorId: number | null;
+  /** Periodo bloqueado para la unidad de su contrato (getBloqueoProgramacionUnidad). */
+  bloqueado: boolean;
+  turnos: ITurno[];
+}
+
+export interface IProgramacionMes {
+  anio: number;
+  mes: number;
+  empleados: IEmpleadoTurnos[];
+}
+
+export interface IFiltroHorario {
+  anio: number;
+  mes: number;
+  unidadId: number | null;
+  areaId: number | null;
+  empleadoId: number | null;
+}
+
+/* Visto bueno ------------------------------------------------------------------------------------*/
+
+export type AgruparVoBo = "jefes" | "cargos" | "servicio" | "persona";
+export type EstadoVoBo = "a" | "p" | "todos";
+export type TipoTrabajador = "todos" | "funcionarios" | "externos";
+
+/** Clasificaciones de Programacion_Consolidado_Mes en el orden del PHP; "H" = clasificación vacía. */
+export const CLASIFICACIONES = ["ORDINARIAS", "HED", "HEN", "HEFD", "HEFN", "HN", "HFN", "FE", "VAC", "LNR", "LR", "LMA", "IGE", "IRL", "H"] as const;
+
+export interface IFiltroVoBo {
+  anio: number;
+  mes: number;
+  agrupar: AgruparVoBo;
+  /** false = pendientes de VoBo; true = ya aprobados (lee la copia de presupuesto). */
+  aprobados: boolean;
+  estado: EstadoVoBo;
+  cargos: number[];
+  areas: number[];
+  programadores: number[];
+  tipoTrabajador: TipoTrabajador;
+  unidadId: number | null;
+}
+
+export interface IEmpleadoVoBo {
+  empleadoId: number;
+  cedula: string;
+  nombre: string;
+  externo: boolean;
+  dias: number;
+  noches: number;
+  festivos: number;
+  horas: Record<string, number>;
   total: number;
-  vobo: boolean;
+  voBo: string | null;
   fechaVoBo: string | null;
 }
 
-export interface IEjecucion {
-  area: string;
-  grupo: string;
-  tipoHora: string;
-  programado: number;
-  ejecutado: number;
-  valor: number;
+export interface IGrupoVoBo {
+  id: string;
+  etiqueta: string;
+  empleados: number;
+  horas: Record<string, number>;
+  total: number;
+  detalle: IEmpleadoVoBo[];
 }
+
+export interface IVoBoMes {
+  anio: number;
+  mes: number;
+  /** Periodo de pago de las horas (mes siguiente). */
+  anioPago: number;
+  mesPago: number;
+  aprobados: boolean;
+  agrupar: AgruparVoBo;
+  grupos: IGrupoVoBo[];
+  totales: Record<string, number>;
+  total: number;
+}
+
+/** Conteos de aprobar / quitar el VoBo (copias de presupuesto). */
+export interface IResultadoVoBo {
+  turnos: number;
+  copiados: number;
+  borrados: number;
+}
+
+/* Ejecución --------------------------------------------------------------------------------------*/
+
+export type AgruparEjecucion = "jefes" | "cargos" | "area" | "persona";
+export type FiltroVoBoFinal = "todos" | "pendiente" | "aprobado";
+/** 0 = mes completo, 1 = primera quincena (1-15), 2 = segunda quincena (16-fin). */
+export type Quincena = 0 | 1 | 2;
+
+export interface IFiltroEjecucion {
+  anio: number;
+  mes: number;
+  quincena: Quincena;
+  agrupar: AgruparEjecucion;
+  unidades: number[];
+  voBoFinal: FiltroVoBoFinal;
+}
+
+/** Minutos programados (copia del VoBo) y ejecutados (Programacion) de un grupo en un día. */
+export interface IEjecucionDia {
+  grupoId: string;
+  grupo: string;
+  dia: string;
+  programados: number;
+  ejecutados: number;
+}
+
+/* Bloqueo ----------------------------------------------------------------------------------------*/
 
 export interface IBloqueo {
   id: number;
-  periodo: string;
+  anio: number;
+  mes: number;
+  unidadId: number | null;
+  /** "Todas" cuando la fila aplica a todas las unidades. */
   unidad: string;
-  estado: "Bloqueado" | "Abierto";
+  bloqueado: boolean;
+  /** Dato nuevo de Perseo: el PHP no guardaba quién ni cuándo. Vacío en filas migradas. */
   usuario: string;
-  fecha: string;
+  fecha: string | null;
 }
-export interface IProgramador {
+
+export interface INuevoBloqueo {
+  anio: number;
+  mes: number;
+  /** null = todas las unidades (una fila general), salvo con `todas`. */
+  unidadId: number | null;
+  /** true = una fila por cada unidad (opción T del PHP). */
+  todas: boolean;
+}
+
+/* Programadores de turnos ------------------------------------------------------------------------*/
+
+/** Empleado que programa turnos a alguien (getProgramadoresTurnos del PHP). */
+export interface IProgramadorTurnos {
   empleadoId: number;
   cedula: string;
-  nombre: string;
-  cargo: string;
-  programador: string;
+}
+
+/** Empleado con su programador de turnos (listarRegistrosProgramadorTurnos). */
+export interface IEmpleadoProgramado {
+  empleadoId: number;
+  cedula: string;
+  programadorId: number | null;
+  programadorCedula: string;
+  cargoId: number | null;
+  externo: boolean;
+}
+
+export interface IFiltroProgramados {
+  cargos: number[];
+  areas: number[];
+  programadores: number[];
+  empleadoId: number | null;
+}
+
+/** Par buscar/reemplazar de la nomenclatura de jornadas (NomenclaturaJornadaTexto). */
+export interface IReemplazoNomenclatura {
+  buscar: string;
+  reemplazar: string;
 }

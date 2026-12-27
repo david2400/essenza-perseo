@@ -4,6 +4,9 @@ import { perseoFetch } from "@/server/lib/server-fetch";
 import { listaCruda, txt, type Dto } from "@/server/lib/perseo-catalogos";
 import type {
   ICategoriaMenu,
+  IConsultaNovedadesMenu,
+  IFiltroNovedadesMenu,
+  IResultadoNovedadesMenu,
   ICentroMenu,
   IParametroContableMenu,
   IReporteEntregasMenu,
@@ -130,5 +133,54 @@ export const valeMenuPerseo = {
     const q = new URLSearchParams(meses.map((m) => ["months", String(m)]));
     const r = await perseoFetch.get<Dto[]>(`${P}/reports/externals?${q}`);
     return r.map((x) => ({ cedula: txt(x.document_number).trim(), cantidad: n(x.count), total: n(x.total), centro: txt(x.center).trim(), subcentro: txt(x.sub_center).trim() }));
+  },
+};
+
+/** Novedades de nómina por vales entregados: /payroll/meal-vouchers/novelties (NovedadesMenu del PHP). */
+const NV = `${P}/novelties`;
+const lista = (xs: string[]) => (xs.length ? xs.join(",") : undefined);
+export const novedadesMenuPerseo = {
+  async centros(): Promise<string[]> {
+    return ((await perseoFetch.get<unknown[]>(`${NV}/centers`)) ?? []).map((c) => txt(c).trim());
+  },
+  async subcentros(centros: string[]): Promise<{ centro: string; subcentro: string }[]> {
+    if (!centros.length) return [];
+    const r = await perseoFetch.get<Dto[]>(`${NV}/sub-centers`, { params: { centers: centros.join(",") } });
+    return (r ?? []).map((x) => ({ centro: txt(x.center).trim(), subcentro: txt(x.sub_center).trim() }));
+  },
+  async consultar(f: IFiltroNovedadesMenu): Promise<IConsultaNovedadesMenu> {
+    const r = await perseoFetch.get<Dto>(NV, { params: { centers: f.centros.join(","), sub_centers: lista(f.subcentros), states: lista(f.estados), from: f.desde || undefined, to: f.hasta || undefined } });
+    return {
+      agrupado: r.grouped === true,
+      puedeGrabar: r.can_create === true,
+      filas: ((r.rows ?? []) as Dto[]).map((x) => ({
+        cantidad: x.quantity === null || x.quantity === undefined ? null : n(x.quantity),
+        empleadoId: n(x.employee_id),
+        cedula: txt(x.document_number).trim(),
+        nombre: txt(x.name),
+        cargo: txt(x.job_position),
+        centro: txt(x.center).trim(),
+        subcentro: txt(x.sub_center).trim(),
+        fecha: x.date ? txt(x.date).slice(0, 10) : null,
+        valor: n(x.value),
+        estado: txt(x.status).trim(),
+        observacion: txt(x.observation),
+        causado: txt(x.accrued).trim() === "S" || x.accrued === true,
+        tipoEmpleado: txt(x.employee_type),
+      })),
+    };
+  },
+  async grabar(f: IFiltroNovedadesMenu, fechaNovedad: string): Promise<IResultadoNovedadesMenu> {
+    const r = await perseoFetch.post<Dto>(NV, { centers: f.centros, sub_centers: f.subcentros, states: f.estados.length ? f.estados : ["E"], from: f.desde, to: f.hasta, novelty_date: fechaNovedad });
+    return {
+      novedades: ((r.novelties ?? []) as Dto[]).map((x) => ({ empleadoId: n(x.employee_id), cedula: txt(x.document_number).trim(), novedadId: n(x.novelty_id), valor: n(x.value), cuota: n(x.installment_amount), cuotas: n(x.installment_count) })),
+      valesMarcados: n(r.vouchers_marked),
+      externos: n(r.externals),
+      encabezadoId: r.header_id === null || r.header_id === undefined ? null : n(r.header_id),
+      debito: n(r.debit),
+      credito: n(r.credit),
+      sinEquivalencia: n(r.without_equivalence),
+      resultadoSiesa: txt(r.siesa_result),
+    };
   },
 };

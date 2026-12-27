@@ -207,6 +207,46 @@ export interface IParametroContableMenu {
   activo: boolean;
 }
 
+/** Filtro de NovedadesMenu. `estados` vacío = detalle por vale; con estados = agrupado por empleado. */
+export interface IFiltroNovedadesMenu {
+  centros: string[];
+  subcentros: string[];
+  estados: ("A" | "E" | "I")[];
+  desde: string;
+  hasta: string;
+}
+export interface IFilaNovedadMenu {
+  cantidad: number | null;
+  empleadoId: number;
+  cedula: string;
+  nombre: string;
+  cargo: string;
+  centro: string;
+  subcentro: string;
+  fecha: string | null;
+  valor: number;
+  estado: string;
+  observacion: string;
+  causado: boolean;
+  tipoEmpleado: string;
+}
+export interface IConsultaNovedadesMenu {
+  agrupado: boolean;
+  /** Solo con estado E y todos los vales causados (regla del PHP) y con filas. */
+  puedeGrabar: boolean;
+  filas: IFilaNovedadMenu[];
+}
+export interface IResultadoNovedadesMenu {
+  novedades: { empleadoId: number; cedula: string; novedadId: number; valor: number; cuota: number; cuotas: number }[];
+  valesMarcados: number;
+  externos: number;
+  encabezadoId: number | null;
+  debito: number;
+  credito: number;
+  sinEquivalencia: number;
+  resultadoSiesa: string;
+}
+
 export interface IResultadoCausacionMenu {
   encabezadoId: number | null;
   vales: number;

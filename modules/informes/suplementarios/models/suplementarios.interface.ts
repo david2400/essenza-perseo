@@ -1,1 +1,1 @@
-export type { ISuplementario } from "@/server/domains/informes/types";
+export type { ILineaSuplementario, ISuplementarioEmpleado, ISuplementarios } from "@/server/domains/informes/types";

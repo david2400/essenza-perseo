@@ -1,11 +1,15 @@
 import "server-only";
 
-import { SUPLEMENTARIOS } from "@/server/demo/informes";
-import type { ISuplementario } from "./types";
+import { suplementariosDemo } from "@/server/demo/informes";
+import { modoDemo } from "@/server/lib/fuente-datos";
+import { ServerApiError } from "@/server/lib/types";
+import { suplementariosPerseo } from "./perseo";
+import type { ISuplementarios } from "./types";
 
-/** Horas extras y recargos del periodo por funcionario. */
+/** Horas extras y recargos del mes por funcionario. El PHP solo filtra por año y mes. */
 export const suplementariosRepository = {
-  async list(): Promise<ISuplementario[]> {
-    return SUPLEMENTARIOS;
+  async obtener(anio: number, mes: number): Promise<ISuplementarios> {
+    if (!Number.isInteger(anio) || !Number.isInteger(mes) || mes < 1 || mes > 12) throw new ServerApiError({ message: "Seleccione el año y el mes.", status: 400 });
+    return modoDemo() ? suplementariosDemo(anio, mes) : suplementariosPerseo.obtener(anio, mes);
   },
 };

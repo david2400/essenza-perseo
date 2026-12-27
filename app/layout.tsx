@@ -6,6 +6,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { getLocale } from "next-intl/server";
 // import "@repo/ui/styles.css";
 import "./style/globals.css";
+import { WebVitals } from "@/components/estado-ruta/web-vitals";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -49,7 +50,10 @@ export default async function RootLayout({ children }: Props) {
 
   return (
     <html lang={locale} className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        <WebVitals />
+        {children}
+      </body>
     </html>
   );
 }

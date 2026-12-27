@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ACTIVOS } from "@/server/demo/base";
 import { CESANTIAS } from "@/server/demo/prestaciones";
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { ServerApiError } from "@/server/lib/types";
@@ -72,6 +73,18 @@ export const anticipoRepository = {
     };
     anticipos.set(empleadoId, [nuevo, ...(anticipos.get(empleadoId) ?? [])]);
     return nuevo.id;
+  },
+  async memorando(empleadoId: number, motivo: string, valor: number): Promise<Record<string, string>> {
+    if (!modoDemo()) return anticipoPerseo.memorando(empleadoId, motivo, valor);
+    const e = ACTIVOS.find((x) => x.id === empleadoId);
+    return { nombre: e?.nombre ?? "", cedula: e?.cedula ?? "", motivo, "valor-retiro": String(valor), centro: e?.centro ?? "", "sub-centro": e?.subcentro ?? "", area: e?.area ?? "", texto1: e?.sexo === "F" ? "la señora" : "el señor", texto2: e?.sexo === "F" ? "La funcionaria" : "El funcionario" };
+  },
+  async impresion(empleadoId: number, controlId: number): Promise<Record<string, string>> {
+    if (!modoDemo()) return anticipoPerseo.impresion(empleadoId, controlId);
+    const a = (anticipos.get(empleadoId) ?? []).find((x) => x.id === controlId);
+    if (!a) throw new ServerApiError({ message: "Anticipo no encontrado", status: 404 });
+    const e = ACTIVOS.find((x) => x.id === empleadoId);
+    return { nombre: e?.nombre ?? "", cedula: e?.cedula ?? "", "fecha-solicitud": a.fechaSolicitud, desde: a.desde, hasta: a.hasta, "salario-base": String(a.salarioBase), dias: String(a.dias), cesantias: String(a.cesantiasPagadas), intereses: String(a.interesesPagados) };
   },
   async anular(empleadoId: number, controlId: number): Promise<void> {
     if (!modoDemo()) return anticipoPerseo.anular(empleadoId, controlId);

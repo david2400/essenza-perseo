@@ -1,1 +1,1 @@
-export type { IAccionContable, ILogContable } from "../types";
+export type { FuenteContable, IAccionContable, IEncabezadoContable, ILineaContable, ILogContable, IMigracionSiesa, IResultadoContable, ITablaReporte } from "../types";

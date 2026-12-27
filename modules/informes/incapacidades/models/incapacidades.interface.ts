@@ -1,2 +1,2 @@
-export type { IConteo, IInformeIncapacidades } from "@/server/domains/informes/types";
-export type { IIncapacidad } from "@/server/domains/nomina/types";
+export type * from "@/server/domains/informes/incapacidades/types";
+export { ALCANCES_IC } from "@/server/domains/informes/incapacidades/types";

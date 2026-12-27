@@ -1,5 +1,9 @@
 export type {
   ICategoriaMenu,
+  IConsultaNovedadesMenu,
+  IFilaNovedadMenu,
+  IFiltroNovedadesMenu,
+  IResultadoNovedadesMenu,
   ICentroMenu,
   IEmpleadoMenu,
   IParametroContableMenu,

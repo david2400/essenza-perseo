@@ -10,6 +10,7 @@ import {
   HiOutlinePaperClip,
 } from "react-icons/hi2";
 import { Link } from "@/shared/i18n/routing";
+import { ProfesionesEmpleado } from "./profesiones-empleado";
 import {
   Avatar,
   Boton,
@@ -269,15 +270,7 @@ export function HojaVida({ demo = true,
                 ]}
               />
             </Tarjeta>
-            <Tarjeta titulo='Profesiones' descripcion='Se buscan en el catálogo de profesiones.'>
-              <div className='flex flex-wrap gap-2'>
-                {profesiones.map((p) => (
-                  <Pill key={p} tono='primario' punto={false}>
-                    {p}
-                  </Pill>
-                ))}
-              </div>
-            </Tarjeta>
+            <ProfesionesEmpleado empleadoId={e.id} iniciales={profesiones} />
           </div>
         </PestanaContenido>
 

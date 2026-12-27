@@ -9,19 +9,22 @@ const r = azar(5252);
 
 /* Retención ------------------------------------------------------------------------------------*/
 export const PARAMETROS_RETENCION: IParametrosRetencion[] = [
-  { anio: 2026, uvt: 52_374, limiteVivienda: 100, limiteDependiente: 32, porcentajeDependiente: 10, rentaExenta: 25, tope: 40 },
-  { anio: 2025, uvt: 49_799, limiteVivienda: 100, limiteDependiente: 32, porcentajeDependiente: 10, rentaExenta: 25, tope: 40 },
+  { anio: 2026, uvt: 52_374, limiteViviendaUvt: 100, limiteDependienteUvt: 32, limiteDependientePct: 0.1, limiteSaludUvt: 16, limiteAfcPct: 0.3, limiteAfcUvt: 3800, limiteRentaTrabajoUvt: 790, rentaTrabajoPct: 0.25, maxDescuentoPct: 0.4, maxDescuentoUvt: 1340 },
+  { anio: 2025, uvt: 49_799, limiteViviendaUvt: 100, limiteDependienteUvt: 32, limiteDependientePct: 0.1, limiteSaludUvt: 16, limiteAfcPct: 0.3, limiteAfcUvt: 3800, limiteRentaTrabajoUvt: 790, rentaTrabajoPct: 0.25, maxDescuentoPct: 0.4, maxDescuentoUvt: 1340 },
 ];
-/** Tabla del artículo 383 del Estatuto Tributario (rangos en UVT). */
-export const RANGOS_RETENCION: IRangoRetencion[] = [
-  { id: 1, desde: 0, hasta: 95, tarifa: 0, uvtAdicionales: 0 },
-  { id: 2, desde: 95, hasta: 150, tarifa: 19, uvtAdicionales: 0 },
-  { id: 3, desde: 150, hasta: 360, tarifa: 28, uvtAdicionales: 10 },
-  { id: 4, desde: 360, hasta: 640, tarifa: 33, uvtAdicionales: 69 },
-  { id: 5, desde: 640, hasta: 945, tarifa: 35, uvtAdicionales: 162 },
-  { id: 6, desde: 945, hasta: 2300, tarifa: 37, uvtAdicionales: 268 },
-  { id: 7, desde: 2300, hasta: null, tarifa: 39, uvtAdicionales: 770 },
-];
+/** Tabla del artículo 383 del Estatuto Tributario (rangos en UVT, tarifa en fracción). */
+const TABLA_383 = [
+  [0, 95, 0, 0],
+  [95, 150, 0.19, 0],
+  [150, 360, 0.28, 10],
+  [360, 640, 0.33, 69],
+  [640, 945, 0.35, 162],
+  [945, 2300, 0.37, 268],
+  [2300, 999_999, 0.39, 770],
+] as const;
+export const RANGOS_RETENCION: IRangoRetencion[] = [2026, 2025].flatMap((anio, a) =>
+  TABLA_383.map(([desde, hasta, tarifa, uvtAdicionales], i) => ({ id: a * 100 + i + 1, anio, desde, hasta, tarifa, uvtAdicionales })),
+);
 export const DEDUCCIONES_RETENCION: IDeduccionFuncionario[] = ACTIVOS.filter((e) => e.salario > 4_500_000).map((e, i) => ({
   empleadoId: e.id,
   cedula: e.cedula,

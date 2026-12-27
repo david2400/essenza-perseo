@@ -1,12 +1,13 @@
 "use server";
 
-import { guardarDeduccionAction, resolverDeduccionAction } from "@/server/domains/retencion/deducciones";
-import type { IDeduccionForm, IDeduccionFuncionario } from "@/server/domains/retencion/deducciones";
+import { calcularPorcentajeFijoAction, guardarPerfilRetencionAction, perfilRetencionAction, type IGuardarPerfilRetencion } from "@/server/domains/retencion/deducciones";
 
-export async function guardarDeduccionServerAction(f: IDeduccionForm) {
-  return guardarDeduccionAction(f);
+export async function perfilRetencionServerAction(empleadoId: number, anio?: number, periodo?: number) {
+  return perfilRetencionAction(empleadoId, anio, periodo);
 }
-
-export async function resolverDeduccionServerAction(empleadoId: number, aprobar: boolean) {
-  return resolverDeduccionAction(empleadoId, aprobar);
+export async function calcularPorcentajeFijoServerAction(empleadoId: number, anio: number, periodo: number) {
+  return calcularPorcentajeFijoAction(empleadoId, anio, periodo);
+}
+export async function guardarPerfilRetencionServerAction(f: IGuardarPerfilRetencion) {
+  return guardarPerfilRetencionAction(f);
 }

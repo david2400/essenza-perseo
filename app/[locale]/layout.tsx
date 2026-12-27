@@ -5,7 +5,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
 // import {SessionProvider} from 'next-auth/react';
 // import { ReduxProvider } from "@/lib/providers/reduxProvider";
-import { QueryProvider } from "@/lib/query-client";
+// QueryProvider (lib/query-client.tsx) se retiro: ninguna pantalla usa React Query y su JS
+// viajaba en todas las rutas. Si se vuelve a necesitar, envolver solo la seccion que lo use.
 import { routing } from "@/shared/i18n/routing";
 
 export default async function LocaleLayout({
@@ -24,13 +25,11 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   return (
-    <QueryProvider>
       <NextIntlClientProvider messages={messages} locale={locale}>
         {/* <ReduxProvider> */}
         {/* La barra y el pie van en (protected)/layout.tsx: el login ocupa toda la pantalla. */}
         {children}
         {/* </ReduxProvider> */}
       </NextIntlClientProvider>
-    </QueryProvider>
   );
 }

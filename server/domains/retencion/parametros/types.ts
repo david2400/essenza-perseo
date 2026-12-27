@@ -1,1 +1,1 @@
-export type { IParametrosRetencion, IRangoRetencion } from "../types";
+export type { INuevoRango, IParametrosRetencion, IRangoRetencion } from "../types";

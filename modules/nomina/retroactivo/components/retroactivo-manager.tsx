@@ -17,6 +17,7 @@ import {
   PestanaContenido,
   Pestanas,
   Pill,
+  SeleccionMultiple,
   Selector,
   Tabla,
   Tarjeta,
@@ -29,7 +30,7 @@ import {
 import { ajustarSalarioRetroServerAction, grabarRetroactivoServerAction, simularRetroactivoServerAction } from "@/app/[locale]/(protected)/nomina/retroactivo/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { EquivalenciasRetro } from "./equivalencias-retro";
-import { SeleccionMultiple } from "./seleccion-multiple";
+
 import type {
   BaseSalarioRetro,
   CondicionRetro,

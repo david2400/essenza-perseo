@@ -26,3 +26,9 @@ export async function registrarAnticipoAction(empleadoId: number, a: INuevoAntic
 export async function anularAnticipoAction(empleadoId: number, controlId: number): Promise<ActionResult<true>> {
   return ejecutar(async () => (await r.anular(empleadoId, controlId), true as const));
 }
+export async function memorandoAnticipoAction(empleadoId: number, motivo: string, valor: number): Promise<ActionResult<Record<string, string>>> {
+  return ejecutar(() => r.memorando(empleadoId, motivo, valor));
+}
+export async function impresionAnticipoAction(empleadoId: number, controlId: number): Promise<ActionResult<Record<string, string>>> {
+  return ejecutar(() => r.impresion(empleadoId, controlId));
+}

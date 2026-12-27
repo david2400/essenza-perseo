@@ -1,9 +1,10 @@
 "use client";
 
-import { Aviso, Pagina, PestanaContenido, Pestanas } from "@/components/perseo";
+import { Pagina, PestanaContenido, Pestanas } from "@/components/perseo";
 import { AutorizacionMenu } from "./autorizacion-menu";
 import { ContabilizacionMenu } from "./contabilizacion-menu";
 import { EntregaMenu } from "./entrega-menu";
+import { NovedadesMenu } from "./novedades-menu";
 import { ReportesMenu } from "./reportes-menu";
 import type { ICentroMenu, IEmpleadoMenu, IParametroContableMenu, IValeMenu } from "../models/vale-menu.interface";
 
@@ -14,12 +15,14 @@ export function ValeMenuManager({
   empleados,
   entregasHoy,
   parametros,
+  centrosNovedad,
 }: {
   demo?: boolean;
   centros: ICentroMenu[];
   empleados: IEmpleadoMenu[];
   entregasHoy: IValeMenu[];
   parametros: IParametroContableMenu[];
+  centrosNovedad: string[];
 }) {
   return (
     <Pagina eyebrow='Servicios' titulo='Vale menú' descripcion='Autorización de vales por día, entrega en el restaurante, causación contable y reportes.' demo={demo}>
@@ -28,6 +31,7 @@ export function ValeMenuManager({
           { valor: "autorizar", texto: "Autorización" },
           { valor: "entregar", texto: "Entrega", conteo: entregasHoy.length },
           { valor: "contabilidad", texto: "Contabilización" },
+          { valor: "novedades", texto: "Novedades de nómina" },
           { valor: "reportes", texto: "Reportes" },
         ]}>
         <PestanaContenido valor='autorizar'>
@@ -37,10 +41,10 @@ export function ValeMenuManager({
           <EntregaMenu empleados={empleados} inicial={entregasHoy} />
         </PestanaContenido>
         <PestanaContenido valor='contabilidad' className='flex flex-col gap-4'>
-          <Aviso tono='advertencia' titulo='Novedades de nómina del vale menú'>
-            La grabación de novedades de nómina por los vales entregados (NovedadesMenu del PHP) todavía no tiene endpoint en perseo_java.
-          </Aviso>
           <ContabilizacionMenu inicial={parametros} centros={centros} />
+        </PestanaContenido>
+        <PestanaContenido valor='novedades'>
+          <NovedadesMenu centros={centrosNovedad} />
         </PestanaContenido>
         <PestanaContenido valor='reportes'>
           <ReportesMenu />

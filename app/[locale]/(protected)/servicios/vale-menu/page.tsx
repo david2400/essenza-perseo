@@ -1,3 +1,4 @@
+import { recortarEmpleados, CAMPOS_BUSQUEDA } from "@/server/domains/gestion-humana/empleados";
 /** @format */
 
 import type { Metadata } from "next";
@@ -9,6 +10,7 @@ import {
   getEmpleadosMenu,
   getEntregasHoyMenu,
   getParametrosContablesMenu,
+  novedadesMenuRepository,
   type ICentroMenu,
   type IEmpleadoMenu,
   type IParametroContableMenu,
@@ -23,11 +25,19 @@ export default async function ValeMenuPage() {
   let empleados: IEmpleadoMenu[];
   let entregasHoy: IValeMenu[];
   let parametros: IParametroContableMenu[];
+  let centrosNovedad: string[];
   try {
-    [centros, empleados, entregasHoy, parametros] = await Promise.all([getCentrosMenu(), getEmpleadosMenu(), getEntregasHoyMenu(), getParametrosContablesMenu()]);
+    // Los centros de novedades son una pestaña aparte: si su endpoint falla, el resto de la pantalla sigue.
+    [centros, empleados, entregasHoy, parametros, centrosNovedad] = await Promise.all([
+      getCentrosMenu(),
+      getEmpleadosMenu(),
+      getEntregasHoyMenu(),
+      getParametrosContablesMenu(),
+      novedadesMenuRepository.centros().catch(() => [] as string[]),
+    ]);
   } catch (e) {
     unstable_rethrow(e);
     return <ErrorCarga recurso="el vale menú" detalle={(e as Error).message} />;
   }
-  return <ValeMenuManager demo={modoDemo()} centros={centros} empleados={empleados} entregasHoy={entregasHoy} parametros={parametros} />;
+  return <ValeMenuManager demo={modoDemo()} centros={centros} empleados={recortarEmpleados(empleados, CAMPOS_BUSQUEDA)} entregasHoy={entregasHoy} parametros={parametros} centrosNovedad={centrosNovedad} />;
 }
