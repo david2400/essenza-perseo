@@ -3,7 +3,7 @@
 import "server-only";
 import type { IContrato } from "@/server/domains/gestion-humana/contratos/types";
 import type { IAspirante, EstadoAspirante } from "@/server/domains/gestion-humana/aspirantes/types";
-import type { IActualizacion } from "@/server/domains/gestion-humana/actualizaciones/types";
+import type { IActualizacion, IEstudioPendiente } from "@/server/domains/gestion-humana/actualizaciones/types";
 import type { IVinculacion } from "@/server/domains/gestion-humana/vinculaciones/types";
 import type { IInhabilidad } from "@/server/domains/gestion-humana/inhabilidades/types";
 
@@ -85,21 +85,37 @@ export const ASPIRANTES: IAspirante[] = (() => {
 /* Actualización de datos ------------------------------------------------------------------------*/
 
 
-export const ACTUALIZACIONES: IActualizacion[] = ACTIVOS.slice(3, 15).map((e, i) => ({
+export const ACTUALIZACIONES: IActualizacion[] = ACTIVOS.slice(3, 11).map((e, i) => ({
   id: 900 + i,
-  empleado: e,
-  fecha: `2026-12-${String(12 - (i % 10)).padStart(2, "0")}`,
-  estado: i < 8 ? "Pendiente" : i % 2 ? "Aprobado" : "Rechazado",
-  cambios: [
-    { campo: "Dirección de residencia", actual: "Cra 14 # 12-30", nuevo: `Calle ${20 + i} # ${i + 5}-1${i}` },
-    { campo: "Barrio", actual: "Centro", nuevo: i % 2 ? "La Castellana" : "Los Profesionales" },
-    { campo: "Ciudad", actual: e.ciudad, nuevo: i % 3 ? e.ciudad : "Calarcá" },
-    { campo: "Teléfono móvil", actual: e.celular, nuevo: `3${10 + i} 555 ${1000 + i * 37}` },
-    { campo: "Correo electrónico", actual: e.correo, nuevo: e.correo.replace("correo.com", "gmail.com") },
-    { campo: "Estado civil", actual: e.estadoCivil, nuevo: i % 4 ? e.estadoCivil : "Unión libre" },
-    { campo: "Ocupación de la pareja", actual: "—", nuevo: i % 4 ? "—" : "Independiente" },
-    { campo: "Contacto de emergencia", actual: "—", nuevo: `Rosa ${e.apellidos.split(" ")[0]} · 310 222 ${3000 + i}` },
-  ],
+  empleadoId: e.id,
+  cedula: e.cedula,
+  nombre: e.nombre,
+  unidad: e.unidad,
+  area: e.area,
+  cargo: e.cargo,
+  fecha: `2026-12-${String(12 - i).padStart(2, "0")}T09:30:00`,
+}));
+
+/** Propuesta de ActualizacionEmpleados con la forma de perseo_java (snake_case). */
+export function propuestaDemo(cedula: string): Record<string, unknown> | null {
+  const i = ACTUALIZACIONES.findIndex((a) => a.cedula === cedula);
+  const a = ACTUALIZACIONES[i];
+  const e = ACTIVOS.find((x) => x.cedula === cedula);
+  if (!a || !e) return null;
+  const [n1, ...n2] = e.nombres.split(" ");
+  const [a1, ...a2] = e.apellidos.split(" ");
+  return {
+    id: a.id, employee_id: e.id, document_number: e.cedula, first_name: n1, second_name: n2.join(" "), first_last_name: a1, second_last_name: a2.join(" "),
+    birth_date: e.fechaNacimiento, sex: e.sexo, marital_status: i % 4 ? e.estadoCivil : "Unión libre", blood_type: "O+",
+    address: `Calle ${20 + i} # ${i + 5}-1${i}`, neighborhood: i % 2 ? "La Castellana" : "Los Profesionales", sector: "Urbano", residence_city_code: "63001", stratum: 3,
+    email: e.correo.replace("correo.com", "gmail.com"), home_phone: "", mobile_phone: `3${10 + i} 555 ${1000 + i * 37}`, owns_house: i % 2 ? "S" : "N", owns_car: "N", owns_motorcycle: "S",
+    contact_name: `Rosa ${a1}`, contact_phone: `310 222 ${3000 + i}`, contact_kinship_code: "MA", weight: 68, height: 1.7, bmi: 23.5, has_dependents: "S", has_studies: "S", has_habits: "N", modified_at: a.fecha,
+  };
+}
+
+export const ESTUDIOS_PENDIENTES: IEstudioPendiente[] = ACTIVOS.slice(5, 9).map((e, i) => ({
+  estudioId: 700 + i, empleadoId: e.id, cedula: e.cedula, tipo: i % 2 ? "Especialización" : "Técnico", titulo: i % 2 ? "Gerencia en salud" : "Auxiliar administrativo",
+  institucion: "SENA", periodos: i % 2 ? 2 : 4, tipoPeriodo: "Semestre", finalizado: i % 2 === 0, unidad: e.unidad, area: e.area, cargo: e.cargo,
 }));
 
 /* Vinculación ------------------------------------------------------------------------------------*/
@@ -107,21 +123,39 @@ export const ACTUALIZACIONES: IActualizacion[] = ACTIVOS.slice(3, 15).map((e, i)
 
 export const VINCULACIONES: IVinculacion[] = (() => {
   const r = azar(31);
-  return Array.from({ length: 24 }, (_, i) => ({
-    id: 3000 + i,
-    fecha: `2026-${String(entre(r, 7, 12)).padStart(2, "0")}-${String(entre(r, 1, 28)).padStart(2, "0")}`,
-    solicitante: elegir(r, ACTIVOS).nombre,
-    unidad: elegir(r, UNIDADES),
-    area: elegir(r, AREAS),
-    cargo: elegir(r, CARGOS),
-    tipoContrato: elegir(r, TIPOS_CONTRATO.slice(0, 3)),
-    motivo: elegir(r, ["Vacante nueva", "Reemplazo por retiro", "Reemplazo por licencia", "Incremento de demanda"]),
-    candidato: ASPIRANTES[i]!.nombre,
-    cedula: ASPIRANTES[i]!.cedula,
-    fechaInicio: `2027-01-${String(entre(r, 2, 28)).padStart(2, "0")}`,
-    salario: redondear(entre(r, 1_423_500, 5_500_000), 1000),
-    estado: elegir(r, ["Solicitada", "VoBo jefe", "Gestión humana", "Contratado", "Contratado", "Rechazada"] as const),
-  }));
+  return Array.from({ length: 24 }, (_, i) => {
+    const reemplazo = r() < 0.5;
+    return {
+      id: 3000 + i,
+      fecha: `2026-${String(entre(r, 7, 12)).padStart(2, "0")}-${String(entre(r, 1, 28)).padStart(2, "0")}`,
+      estado: i % 4 === 0 ? "Creado" : "En espera",
+      fechaContratacion: i % 4 === 0 ? "2026-12-01" : null,
+      solicitanteId: null,
+      solicitanteCedula: elegir(r, ACTIVOS).cedula,
+      motivo: elegir(r, ["Vacante nueva", "Reemplazo por retiro", "Reemplazo por licencia", "Incremento de demanda"]),
+      tipoVacante: reemplazo ? "RE" : "CN",
+      reemplazadoId: null,
+      reemplazadoCedula: reemplazo ? elegir(r, ACTIVOS).cedula : "",
+      cedula: ASPIRANTES[i]!.cedula,
+      candidato: ASPIRANTES[i]!.nombre,
+      celular: `310 555 ${1000 + i}`,
+      unidadId: null,
+      unidad: elegir(r, UNIDADES),
+      areaId: null,
+      area: elegir(r, AREAS),
+      cargoId: null,
+      cargo: elegir(r, CARGOS),
+      tipoContratoId: null,
+      tipoContrato: elegir(r, TIPOS_CONTRATO.slice(0, 3)),
+      actividad: "",
+      salario: redondear(entre(r, 1_423_500, 5_500_000), 1000),
+      fechaInicio: `2027-01-${String(entre(r, 2, 28)).padStart(2, "0")}`,
+      duracion: elegir(r, ["Indefinido", "6 meses", "1 año"]),
+      programadorId: null,
+      observacion: "",
+      vobo: "",
+    } satisfies IVinculacion;
+  });
 })();
 
 /* Familia, estudios, hábitos, tallas ------------------------------------------------------------*/

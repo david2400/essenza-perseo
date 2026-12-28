@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { fechaCierreRepository } from "./repository";
+import type { IFiltroCierre } from "./types";
 
-export const getAniosCierre = cache(() => fechaCierreRepository.anios());
-export const getFechasCierre = cache((anio: number) => fechaCierreRepository.list(anio));
+export const getFechasCierre = cache((f: IFiltroCierre) => fechaCierreRepository.list(f));
+export const getJornadasCierre = cache(() => fechaCierreRepository.jornadas());

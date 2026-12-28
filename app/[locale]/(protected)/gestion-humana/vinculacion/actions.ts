@@ -1,8 +1,11 @@
 "use server";
 
-import { crearVinculacionAction } from "@/server/domains/gestion-humana/vinculaciones";
-import type { IVinculacion } from "@/server/domains/gestion-humana/vinculaciones";
+import { crearVinculacionAction, listarVinculacionesAction } from "@/server/domains/gestion-humana/vinculaciones";
+import type { INuevaVinculacion } from "@/server/domains/gestion-humana/vinculaciones";
 
-export async function crearVinculacionServerAction(v: Omit<IVinculacion, "id" | "estado">) {
+export async function crearVinculacionServerAction(v: INuevaVinculacion) {
   return crearVinculacionAction(v);
+}
+export async function listarVinculacionesServerAction(propias: boolean) {
+  return listarVinculacionesAction(propias);
 }

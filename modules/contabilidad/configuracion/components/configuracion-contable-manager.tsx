@@ -2,20 +2,31 @@
 
 import { Pagina, PestanaContenido, Pestanas, Tarjeta, col, type Registro } from "@/components/perseo";
 import { CatalogoRemoto } from "@/modules/shared";
+import type { IEmpleadoBusqueda } from "@/modules/shared/components/buscador-empleado";
+import type { ICentroContable, IConceptoContable, IDistribucion, IGrupoConceptos } from "@/server/domains/contabilidad/catalogos/types";
+import { DistribucionContable } from "./distribucion-contable";
+import { GruposConceptos } from "./grupos-conceptos";
 
-type Datos = Record<"puc" | "acumuladores" | "distribucion" | "conceptos" | "centros", Registro[]>;
+type Datos = Record<"puc" | "conceptos" | "centros", Registro[]>;
+export interface ICatalogosContables {
+  grupos: IGrupoConceptos[];
+  distribuciones: IDistribucion[];
+  conceptos: IConceptoContable[];
+  centros: ICentroContable[];
+  empleados: IEmpleadoBusqueda[];
+}
 
-/** Configuración contable: plan de cuentas por concepto, acumuladores y distribución por empleado. */
-export function ConfiguracionContableManager({ datos, demo = true }: { datos: Datos; demo?: boolean }) {
+/** Configuración contable: plan de cuentas por concepto, grupos de conceptos y distribución contable. */
+export function ConfiguracionContableManager({ datos, catalogos, demo = true }: { datos: Datos; catalogos: ICatalogosContables; demo?: boolean }) {
   const conceptos = datos.conceptos.map((c) => String(c.abreviado));
   const centros = datos.centros.map((c) => ({ valor: String(c.codigo), texto: `${c.codigo} · ${c.nombre}` }));
   const nat = ["D", "C"];
   return (
-    <Pagina eyebrow='Contabilidad' titulo='Configuración contable' descripcion='Cuentas que afecta cada concepto, acumuladores y distribución del costo por empleado.' demo={demo}>
+    <Pagina eyebrow='Contabilidad' titulo='Configuración contable' descripcion='Cuentas que afecta cada concepto, grupos de conceptos y distribución contable del costo.' demo={demo}>
       <Pestanas
         items={[
           { valor: "puc", texto: "Plan de cuentas (PUC afecta)" },
-          { valor: "acumuladores", texto: "Acumuladores" },
+          { valor: "acumuladores", texto: "Grupos de conceptos" },
           { valor: "distribucion", texto: "Distribución" },
         ]}>
         <PestanaContenido valor='puc'>
@@ -49,35 +60,10 @@ export function ConfiguracionContableManager({ datos, demo = true }: { datos: Da
           </Tarjeta>
         </PestanaContenido>
         <PestanaContenido valor='acumuladores'>
-          <Tarjeta>
-            <CatalogoRemoto
-              tipo='acumuladores'
-              singular='el acumulador'
-              filas={datos.acumuladores}
-              columnas={[col.id(), col.texto("nombre", "Acumulador"), col.numero("conceptos", "Conceptos")]}
-              campos={[
-                { id: "nombre", etiqueta: "Nombre", requerido: true },
-                { id: "conceptos", etiqueta: "Nro. conceptos", tipo: "numero", soloLectura: true },
-              ]}
-            />
-          </Tarjeta>
+          <GruposConceptos inicial={catalogos.grupos} />
         </PestanaContenido>
         <PestanaContenido valor='distribucion'>
-          <Tarjeta descripcion='La suma de porcentajes por empleado debe ser 100%.'>
-            <CatalogoRemoto
-              tipo='distribucion'
-              singular='la distribución'
-              filas={datos.distribucion}
-              columnas={[col.texto("empleado", "Empleado"), col.texto("cedula", "Cédula"), col.texto("centroOperacion", "C. operación"), col.texto("centroCosto", "C. costo"), col.numero("porcentaje", "%")]}
-              campos={[
-                { id: "cedula", etiqueta: "Cédula", requerido: true },
-                { id: "empleado", etiqueta: "Empleado", requerido: true },
-                { id: "centroOperacion", etiqueta: "Centro de operación", tipo: "select", opciones: centros, requerido: true },
-                { id: "centroCosto", etiqueta: "Centro de costo", requerido: true },
-                { id: "porcentaje", etiqueta: "Porcentaje", tipo: "numero", requerido: true },
-              ]}
-            />
-          </Tarjeta>
+          <DistribucionContable inicial={catalogos.distribuciones} conceptos={catalogos.conceptos} centros={catalogos.centros} empleados={catalogos.empleados} />
         </PestanaContenido>
       </Pestanas>
     </Pagina>

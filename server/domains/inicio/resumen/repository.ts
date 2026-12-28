@@ -28,7 +28,7 @@ export const resumenRepository = {
       documentosExtranjeros: EMPLEADOS.filter((e) => e.estado === "Activo" && e.tipoDocumento !== "CC").length,
       periodo,
       pendientes: [
-        { texto: "Actualizaciones de datos por aprobar", cantidad: actualizaciones.filter((a) => a.estado === "Pendiente").length, href: "/gestion-humana/actualizacion-datos" },
+        { texto: "Actualizaciones de datos por aprobar", cantidad: actualizaciones.length, href: "/gestion-humana/actualizacion-datos" },
         { texto: "Aspirantes nuevos por revisar", cantidad: aspirantes.filter((a) => a.estado === "Nuevo").length, href: "/gestion-humana/aspirantes" },
         { texto: "Contratos en proceso de retiro por liquidar", cantidad: contratos.filter((c) => c.estado === "X").length, href: "/nomina/liquidacion" },
       ],

@@ -1,16 +1,13 @@
 "use server";
 
-import { fechasCierreAction, guardarFechasCierreAction, copiarFechasCierreAction } from "@/server/domains/configuracion/fechas-cierre";
-import type { IFechaCierre } from "@/server/domains/configuracion/fechas-cierre";
+import { fechasCierreAction, guardarFechasCierreAction, siguienteInicioCierreAction, type IFiltroCierre, type INuevaVentana } from "@/server/domains/configuracion/fechas-cierre";
 
-export async function fechasCierreServerAction(anio: number) {
-  return fechasCierreAction(anio);
+export async function fechasCierreServerAction(f: IFiltroCierre) {
+  return fechasCierreAction(f);
 }
-
-export async function guardarFechasCierreServerAction(anio: number, fechas: IFechaCierre[]) {
-  return guardarFechasCierreAction(anio, fechas);
+export async function siguienteInicioCierreServerAction(jornadaId: number, anio: number) {
+  return siguienteInicioCierreAction(jornadaId, anio);
 }
-
-export async function copiarFechasCierreServerAction(anio: number) {
-  return copiarFechasCierreAction(anio);
+export async function guardarFechasCierreServerAction(jornadaId: number, anio: number, filas: INuevaVentana[]) {
+  return guardarFechasCierreAction(jornadaId, anio, filas);
 }
