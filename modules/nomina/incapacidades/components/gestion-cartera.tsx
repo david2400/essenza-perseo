@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineArrowUturnLeft, HiOutlineBanknotes, HiOutlineCheck, HiOutlineEye, HiOutlineMagnifyingGlass, HiOutlineXCircle } from "react-icons/hi2";
-import { AreaTexto, Boton, BotonIcono, Campo, Casilla, CeldaPie, Confirmar, Entrada, PanelLateral, Pill, Selector, Tabla, Tarjeta, cop, fecha, notificar, num, type Columna } from "@/components/perseo";
+import { AreaTexto, Boton, BotonIcono, Campo, Casilla, CeldaPie, Confirmar, Entrada, PanelLateral, Pill, Selector, Tabla, Tarjeta, cop, fecha, notificar, num, type Columna, Indicacion } from "@/components/perseo";
 import {
   anularGestionIcServerAction,
   detalleGestionIcServerAction,
@@ -111,6 +111,11 @@ export function GestionCartera() {
           </Boton>
         </div>
       </Tarjeta>
+      {filas || consulta ? null : (
+        <Indicacion titulo='Consulte la cartera'>
+          Elija el estado y el tipo de incapacidad y pulse Consultar.
+        </Indicacion>
+      )}
       {filas ? (
         <Tarjeta titulo={pagada ? "Cartera pagada" : "Cartera con saldo pendiente"} descripcion={`${filas.length} incapacidad(es)`} sinPadding>
           <Tabla

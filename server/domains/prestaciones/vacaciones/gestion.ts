@@ -17,6 +17,7 @@ import type {
   IVacacionAProgramar,
   IVacacionSinDisfrutar,
 } from "./types";
+import { ahoraColombia, hoyColombia } from "@/components/perseo/formato";
 
 /** Gestión de vacaciones (Vacaciones_controller del PHP). En modo demo trabaja sobre el estado ficticio. */
 const sumarDiasHabiles = (inicio: string, dias: number) => {
@@ -133,8 +134,8 @@ export const vacacionGestionRepository = {
   },
   async grabarProgramacionJefe(items: { empleadoId: number; fechaInicio: string }[]): Promise<{ grabadas: number; errores: string[] }> {
     if (!modoDemo()) return api.grabarProgramacionJefe(items);
-    const min = new Date();
-    min.setDate(min.getDate() + 30);
+    const min = new Date(`${hoyColombia()}T00:00:00Z`);
+    min.setUTCDate(min.getUTCDate() + 30);
     const errores: string[] = [];
     let grabadas = 0;
     for (const i of items) {
@@ -144,7 +145,7 @@ export const vacacionGestionRepository = {
         errores.push(`${v.nombre}: la fecha de inicio debe tener mínimo 30 días de anticipación`);
         continue;
       }
-      programacionJefe.push({ programacionId: sig++, empleadoId: v.empleadoId, cedula: v.cedula, nombre: v.nombre, cargo: v.cargo, area: v.area, inicioContrato: v.inicioContrato, inicioPeriodo: v.inicioPeriodo, finPeriodo: v.finPeriodo, diasPendientes: v.diasPendientes, inicioUltimoDisfrute: "", finUltimoDisfrute: "", periodos: v.periodosPendientes, fechaInicio: i.fechaInicio, estadoTexto: "Programada", estado: "A", creadoPor: "demo", creadoEn: new Date().toISOString().slice(0, 19) });
+      programacionJefe.push({ programacionId: sig++, empleadoId: v.empleadoId, cedula: v.cedula, nombre: v.nombre, cargo: v.cargo, area: v.area, inicioContrato: v.inicioContrato, inicioPeriodo: v.inicioPeriodo, finPeriodo: v.finPeriodo, diasPendientes: v.diasPendientes, inicioUltimoDisfrute: "", finUltimoDisfrute: "", periodos: v.periodosPendientes, fechaInicio: i.fechaInicio, estadoTexto: "Programada", estado: "A", creadoPor: "demo", creadoEn: ahoraColombia() });
       grabadas++;
     }
     if (errores.length) throw new ServerApiError({ message: errores.join("\n"), status: 400 });

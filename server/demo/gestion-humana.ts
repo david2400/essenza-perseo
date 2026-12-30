@@ -171,7 +171,6 @@ export const ESTUDIOS = [
   { id: 2, tipo: "Especialización", titulo: "Auditoría en salud", institucion: "Universidad La Gran Colombia", periodos: 2, finalizado: false, anio: null, ciudad: "Armenia" },
   { id: 3, tipo: "Bachiller", titulo: "Bachiller académico", institucion: "Colegio INEM José Celestino Mutis", periodos: 6, finalizado: true, anio: 2012, ciudad: "Armenia" },
 ];
-export const PROFESIONES = ["Enfermería", "Auditoría en salud"];
 
 export const HABITOS = [
   { id: 1, tipo: "Actividad física", calificador: "Frecuencia", opcion: "3 o más veces por semana" },

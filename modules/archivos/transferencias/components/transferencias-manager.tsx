@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineArrowDownTray, HiOutlineChartBar, HiOutlineCog6Tooth, HiOutlineLockClosed, HiOutlineMagnifyingGlass, HiOutlineTrash } from "react-icons/hi2";
-import { Aviso, Boton, Campo, Confirmar, Datos, GrillaKpi, Kpi, MESES, Pagina, PanelLateral, Selector, Tabla, TablasReporte, Tarjeta, cop, notificar, num, type Columna } from "@/components/perseo";
+import { Aviso, Boton, Campo, Confirmar, Datos, GrillaKpi, Kpi, MESES, Pagina, PanelLateral, Selector, Tabla, TablasReporte, Tarjeta, cop, notificar, num, type Columna, Indicacion } from "@/components/perseo";
 import {
   archivoCesantiasFondoServerAction,
   archivoTransferenciaServerAction,
@@ -172,6 +172,11 @@ export function TransferenciasManager({ demo = true, unidades }: { demo?: boolea
 
       {cerrado ? <Aviso tono='info' titulo='Mes cerrado' icono={HiOutlineLockClosed} className='mt-4'>Solo se puede consultar.</Aviso> : null}
 
+      {resultado || fondo || ocupado ? null : (
+        <Indicacion titulo='Consulte una estructura' className='mt-4'>
+          Elija el año, el mes, el período y la unidad de pago. Consultar muestra lo ya generado y Generar crea la estructura.
+        </Indicacion>
+      )}
       {resultado ? <ResultadoTransferencia r={resultado} /> : null}
       {fondo ? <ResultadoFondo r={fondo} /> : null}
 

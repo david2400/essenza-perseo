@@ -5,6 +5,7 @@ import { modoDemo } from "@/server/lib/fuente-datos";
 import { ServerApiError } from "@/server/lib/types";
 import { vinculacionPerseo } from "./perseo";
 import type { INuevaVinculacion, IVinculacion } from "./types";
+import { hoyColombia } from "@/components/perseo/formato";
 
 let vinculaciones: IVinculacion[] = [...VINCULACIONES];
 const invalido = (message: string) => new ServerApiError({ message, status: 400 });
@@ -41,7 +42,7 @@ export const vinculacionRepository = {
     if (!modoDemo()) return vinculacionPerseo.crear(v);
     const nuevo: IVinculacion = {
       id: Math.max(0, ...vinculaciones.map((x) => x.id)) + 1,
-      fecha: new Date().toISOString().slice(0, 10),
+      fecha: hoyColombia(),
       estado: "En espera",
       fechaContratacion: null,
       solicitanteId: null,

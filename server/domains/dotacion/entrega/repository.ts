@@ -14,6 +14,7 @@ import type {
   IResultadoContabilizacionDotacion,
   IResultadoEntregaDotacion,
 } from "./types";
+import { hoyColombia } from "@/components/perseo/formato";
 
 /**
  * Entrega de dotación por paquete con ítems pendientes, historial y contabilización.
@@ -73,7 +74,7 @@ export const entregaRepository = {
     const completa = (await this.pendientes(paqueteId, empleadoId)).every((p) => p.completo);
     const e = ACTIVOS.find((x) => x.id === empleadoId)!;
     const id = Math.max(0, ...entregas.map((x) => x.id)) + 1;
-    entregas = [{ id, empleadoId, cedula: e.cedula, nombre: e.nombre, paquete: PAQUETES.find((p) => p.id === paqueteId)!.nombre, cantidad: unidades, completa, fecha: new Date().toISOString().slice(0, 10) }, ...entregas];
+    entregas = [{ id, empleadoId, cedula: e.cedula, nombre: e.nombre, paquete: PAQUETES.find((p) => p.id === paqueteId)!.nombre, cantidad: unidades, completa, fecha: hoyColombia() }, ...entregas];
     return { entregaId: id, unidades, completa };
   },
   async entregas(): Promise<IEntregaDotacion[]> {

@@ -2,23 +2,21 @@
 
 import * as React from "react";
 import { HiOutlineCheck } from "react-icons/hi2";
-import { cn } from "@repo/ui/utils";
-import { AreaTexto, Aviso, Boton, Campo, Casilla, Entrada, Formulario, Pestanas, Pill, Selector, Seccion, Tarjeta, cop, fecha } from "@/components/perseo";
+import { AreaTexto, Boton, Campo, Casilla, Entrada, Formulario, Pestanas, Pill, Selector, Seccion, Tarjeta, fecha, hoyColombia } from "@/components/perseo";
 import type { IEmpleado } from "@/server/domains/gestion-humana/empleados/types";
 import type { CampoNovedad } from "@/server/domains/gestion-humana/empleados/lista";
 import { guardarNovedadServerAction } from "@/app/[locale]/(protected)/nomina/novedades/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
-import { SelectorEmpleado, esHabil, finDiasHabiles, sumarDias, FESTIVOS } from "../../shared";
+import { SelectorEmpleado, sumarDias } from "../../shared";
 import type { IConceptoNomina, INovedad } from "../models/novedad.interface";
 
-const HOY = "2026-12-14";
 const CIE10 = ["J06.9 Infección aguda vías respiratorias", "M54.5 Lumbago no especificado", "A09 Diarrea y gastroenteritis", "K29.7 Gastritis", "S93.4 Esguince de tobillo", "O80 Parto único espontáneo", "R51 Cefalea"];
 
 /** Formulario de ingreso de novedades: los campos cambian según la clase del concepto. */
 export function FormNovedad({ empleados, conceptos, alGuardar }: { empleados: Pick<IEmpleado, CampoNovedad>[]; conceptos: IConceptoNomina[]; alGuardar: (n: INovedad) => void }) {
   const [empleadoId, setEmpleadoId] = React.useState("");
   const [conceptoId, setConceptoId] = React.useState("");
-  const [inicio, setInicio] = React.useState(HOY);
+  const [inicio, setInicio] = React.useState(hoyColombia);
   const [dias, setDias] = React.useState(1);
   const [clase, setClase] = React.useState("Nueva");
   const [metodo, setMetodo] = React.useState("porcentaje");
@@ -27,7 +25,6 @@ export function FormNovedad({ empleados, conceptos, alGuardar }: { empleados: Pi
   const concepto = conceptos.find((c) => c.id === conceptoId);
   const empleado = empleados.find((e) => String(e.id) === empleadoId);
   const finCalendario = dias > 0 ? sumarDias(inicio, dias - 1) : inicio;
-  const finHabil = finDiasHabiles(inicio, dias);
 
   const guardar = async (ev: React.FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -45,7 +42,7 @@ export function FormNovedad({ empleados, conceptos, alGuardar }: { empleados: Pi
           empleadoId: empleado.id,
           conceptoId: concepto.id,
           fechaInicial: inicio,
-          fechaFinal: concepto.clase === "incapacidad" || concepto.clase === "general" ? finCalendario : concepto.clase === "vacaciones" ? finHabil : null,
+          fechaFinal: concepto.clase === "incapacidad" || concepto.clase === "general" ? finCalendario : null,
           cantidad: concepto.clase === "valor" ? Number(v("cuotas") || 1) : concepto.clase === "horas" ? Number(v("cantidad")) : dias,
           valor: concepto.clase === "valor" ? Number(v("valor")) : undefined,
           documento: v("documento"),
@@ -67,11 +64,11 @@ export function FormNovedad({ empleados, conceptos, alGuardar }: { empleados: Pi
       <Campo etiqueta='Fecha inicial' requerido>
         <Entrada type='date' value={inicio} onChange={(e) => setInicio(e.target.value)} required />
       </Campo>
-      <Campo etiqueta={concepto?.clase === "vacaciones" ? "Días hábiles" : "Días"} requerido>
+      <Campo etiqueta='Días' requerido>
         <Entrada type='number' min={1} value={dias} onChange={(e) => setDias(Number(e.target.value))} required />
       </Campo>
       <Campo etiqueta='Fecha final' ayuda='Calculada'>
-        <Entrada value={fecha(concepto?.clase === "vacaciones" ? finHabil : finCalendario)} readOnly />
+        <Entrada value={fecha(finCalendario)} readOnly />
       </Campo>
     </>
   );
@@ -90,7 +87,7 @@ export function FormNovedad({ empleados, conceptos, alGuardar }: { empleados: Pi
           }>
           <div className='flex flex-col gap-6'>
             <Formulario columnas={2}>
-              <Campo etiqueta='Concepto' requerido>
+              <Campo etiqueta='Concepto' requerido ayuda='Las vacaciones se registran en Prestaciones, Vacaciones.'>
                 <Selector
                   value={conceptoId}
                   onChange={(e) => setConceptoId(e.target.value)}
@@ -252,73 +249,9 @@ export function FormNovedad({ empleados, conceptos, alGuardar }: { empleados: Pi
                 </Seccion>
               </>
             ) : null}
-
-            {concepto?.clase === "vacaciones" ? (
-              <div className='grid gap-4 lg:grid-cols-[1fr_18rem]'>
-                <div className='flex flex-col gap-4'>
-                  <Formulario>
-                    {camposDias}
-                    <Campo etiqueta='Días en dinero'>
-                      <Entrada name='d_diasDinero' type='number' min={0} defaultValue={0} />
-                    </Campo>
-                    <Campo etiqueta='Observación' className='lg:col-span-2'>
-                      <Entrada name='observacion' />
-                    </Campo>
-                  </Formulario>
-                  {empleado ? (
-                    <Aviso tono='info' titulo='Base para vacaciones'>
-                      Salario base {cop(empleado.salario)}. El promedio de lo variable lo calcula perseo_java al liquidar.
-                    </Aviso>
-                  ) : null}
-                </div>
-                <CalendarioDisfrute desde={inicio} hasta={finHabil} />
-              </div>
-            ) : null}
           </div>
         </Tarjeta>
       </form>
-    </div>
-  );
-}
-
-/** Mes del inicio del disfrute: marca días de disfrute, fines de semana y festivos. */
-function CalendarioDisfrute({ desde, hasta }: { desde: string; hasta: string }) {
-  if (!desde) return null;
-  const [a, m] = desde.split("-").map(Number) as [number, number];
-  const primero = `${a}-${String(m).padStart(2, "0")}-01`;
-  const offset = (new Date(`${primero}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const n = new Date(Date.UTC(a, m, 0)).getUTCDate();
-  return (
-    <div className='rounded-lg border border-border p-3'>
-      <p className='mb-2 text-sm font-medium text-foreground'>{new Date(`${primero}T00:00:00Z`).toLocaleDateString("es-CO", { month: "long", year: "numeric", timeZone: "UTC" })}</p>
-      <div className='grid grid-cols-7 gap-1 text-center text-xs'>
-        {["L", "M", "M", "J", "V", "S", "D"].map((d, i) => (
-          <span key={i} className='text-muted-foreground'>
-            {d}
-          </span>
-        ))}
-        {Array.from({ length: offset }, (_, i) => (
-          <span key={`v${i}`} />
-        ))}
-        {Array.from({ length: n }, (_, i) => {
-          const iso = sumarDias(primero, i);
-          const en = hasta && iso >= desde && iso <= hasta;
-          return (
-            <span
-              key={iso}
-              title={FESTIVOS.has(iso) ? "Festivo" : undefined}
-              className={cn(
-                "grid h-7 place-items-center rounded tabular-nums",
-                en && esHabil(iso) && "bg-primary text-primary-foreground",
-                en && !esHabil(iso) && "bg-muted",
-                FESTIVOS.has(iso) && "font-semibold text-destructive",
-              )}>
-              {i + 1}
-            </span>
-          );
-        })}
-      </div>
-      <p className='mt-2 text-xs text-muted-foreground'>Festivos en rojo; los fines de semana y festivos no cuentan como días hábiles.</p>
     </div>
   );
 }

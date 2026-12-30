@@ -17,20 +17,23 @@ import {
   Kpi,
   Pagina,
   Persona,
-  Pill,
   Selector,
   Tabla,
   Tarjeta,
   clasesBoton,
-  fecha,
   notificar,
   type Columna,
   type Tono,
 } from "@/components/perseo";
+import { hoyColombia } from "@/components/perseo/formato";
+import { SelectorUbicacion } from "@/modules/servicios/viaticos/components/ubicacion";
 import type { ICatalogos } from "@/server/domains/catalogos";
+import type { IUbicacion } from "@/server/domains/servicios/viaticos/types";
+import { TIPOS_DOCUMENTO, conGuardada } from "@/server/domains/gestion-humana/empleados/identidad";
+import type { IOpcion } from "@/server/domains/gestion-humana/empleados/types";
 import { cambiarEstadoAspiranteServerAction, guardarAspiranteServerAction } from "@/app/[locale]/(protected)/gestion-humana/aspirantes/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
-import type { IAspirante } from "../models/aspirante.interface";
+import type { IAspirante, IExperienciaAspirante } from "../models/aspirante.interface";
 
 const SECCIONES = [
   "Información de la vacante",
@@ -43,15 +46,28 @@ const SECCIONES = [
   "Autorizaciones",
 ];
 
-type Experiencia = { id: number; empresa: string; cargo: string; ingreso: string; retiro: string; motivo: string; jefe: string; telefono: string; funciones: string };
+/** El sistema guarda hasta tres experiencias por aspirante. */
+const MAX_EXPERIENCIAS = 3;
 
-export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: boolean; aspirante?: IAspirante; catalogos: ICatalogos }) {
+export function FormAspirante({ demo = true, aspirante, catalogos, departamentos, tiposDocumento }: { demo?: boolean; aspirante?: IAspirante; catalogos: ICatalogos; departamentos: IUbicacion[]; tiposDocumento: IOpcion[] }) {
   const router = useRouter();
   const [activa, setActiva] = React.useState(0);
-  const [exps, setExps] = React.useState<Experiencia[]>([
-    { id: 1, empresa: "Clínica Central del Quindío", cargo: "Auxiliar de enfermería", ingreso: "2021-02-01", retiro: "2025-06-30", motivo: "Terminación de contrato", jefe: "Luz Dary Henao", telefono: "606 741 2233", funciones: "Atención de pacientes hospitalizados." },
-  ]);
-  const [autoriza, setAutoriza] = React.useState(false);
+  const [exps, setExps] = React.useState<IExperienciaAspirante[]>(aspirante?.experiencias ?? []);
+  const [autoriza, setAutoriza] = React.useState(aspirante?.autoriza ?? false);
+  const [lugar, setLugar] = React.useState({ departamento: aspirante?.departamentoId ?? null, ciudad: aspirante?.ciudadId ?? null });
+  const [ocupado, setOcupado] = React.useState(false);
+  /** Al crear se piden; al editar solo si el usuario tiene permiso para verlos. */
+  const conSalud = !aspirante || aspirante.saludVisible !== false;
+  const editarExp = (posicion: number, campo: keyof IExperienciaAspirante) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const texto = e.target.value;
+    setExps((xs) => xs.map((x) => (x.posicion === posicion ? { ...x, [campo]: texto } : x)));
+  };
+  const agregarExp = () =>
+    setExps((xs) => {
+      const posicion = [1, 2, 3].find((n) => !xs.some((x) => x.posicion === n));
+      if (!posicion) return xs;
+      return [...xs, { posicion, empresa: "", cargo: "", ingreso: "", retiro: "", motivo: "", jefe: "", telefono: "", funciones: "" }].sort((a, b) => a.posicion - b.posicion);
+    });
   const refs = React.useRef<(HTMLElement | null)[]>([]);
   const [n1 = "", n2 = "", a1 = "", a2 = ""] = (aspirante?.nombre ?? "").split(" ");
   const nombre1 = aspirante?.nombre1 ?? n1;
@@ -60,9 +76,13 @@ export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: bo
   const ap2 = aspirante?.apellido2 ?? a2;
 
   const formRef = React.useRef<HTMLDivElement>(null);
-  const valor = (n: string) => (formRef.current?.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value ?? "").trim();
+  const valor = (n: string) => (formRef.current?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${n}"]`)?.value ?? "").trim();
 
-  const guardar = async () => {
+  const enviar = async (): Promise<IAspirante | null> => {
+    if (lugar.departamento !== null && lugar.ciudad === null) {
+      notificar("Elija el municipio de residencia.", "error");
+      return null;
+    }
     const nombre = [valor("nombre1"), valor("nombre2"), valor("apellido1"), valor("apellido2")].filter(Boolean).join(" ");
     const r = await ejecutarAccion(
       () =>
@@ -84,16 +104,47 @@ export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: bo
           sexo: valor("sexo"),
           direccion: valor("direccion"),
           estadoCivil: valor("estadoCivil"),
+          departamentoId: lugar.departamento,
+          ciudadId: lugar.ciudad,
+          nivelAcademico: valor("nivelAcademico"),
+          titulacion: valor("titulacion"),
+          tarjetaProfesional: valor("tarjetaProfesional"),
+          estudiosActuales: valor("estudiosActuales"),
+          ofimatica: valor("ofimatica"),
+          eps: valor("eps"),
+          afp: valor("afp"),
+          deporte: valor("deporte"),
+          autoriza,
+          inhabilidades: valor("inhabilidades"),
+          experiencias: exps,
+          ...(conSalud ? { fuma: valor("fuma"), enfermedad: valor("enfermedad") } : {}),
         }),
       "Hoja de vida del aspirante guardada.",
     );
+    // Sin permiso sobre datos sensibles, Perseo guarda lo demás y deja la salud como estaba: hay que decirlo.
+    const fuma = valor("fuma");
+    if (r && !demo && conSalud && ((fuma === "Sí" && r.fuma !== "Sí") || (valor("enfermedad") !== "" && r.enfermedad !== valor("enfermedad")))) {
+      notificar("Los datos de salud no se guardaron: su usuario no tiene permiso para modificarlos o verlos.", "error");
+    }
+    return r;
+  };
+
+  const guardar = async () => {
+    setOcupado(true);
+    const r = await enviar();
+    setOcupado(false);
     if (r) router.push("/gestion-humana/aspirantes");
   };
 
   const aprobar = async () => {
     if (!aspirante) return;
+    setOcupado(true);
+    // Primero se guarda lo que está en pantalla, incluida la autorización de datos.
+    const guardado = await enviar();
+    if (!guardado) return setOcupado(false);
     const r = await ejecutarAccion(() => cambiarEstadoAspiranteServerAction(aspirante.id, "Aprobado"), "Aspirante aprobado.");
-    if (r) router.refresh();
+    setOcupado(false);
+    if (r) router.push("/gestion-humana/aspirantes");
   };
 
   const ir = (i: number) => {
@@ -114,8 +165,10 @@ export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: bo
       demo={demo}
       acciones={
         <>
-          <Boton onClick={guardar}>Guardar</Boton>
-          <Boton variante='primario' icono={HiOutlineUserPlus} disabled={!autoriza || !aspirante || aspirante.estado === "Contratado"} onClick={aprobar}>
+          <Boton disabled={ocupado} onClick={guardar}>
+            Guardar
+          </Boton>
+          <Boton variante='primario' icono={HiOutlineUserPlus} disabled={ocupado || !autoriza || !aspirante || aspirante.estado === "Contratado" || aspirante.estado === "Aprobado"} onClick={aprobar}>
             Aprobar aspirante
           </Boton>
         </>
@@ -143,10 +196,10 @@ export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: bo
                 <Selector name='vacante' opciones={catalogos.cargos} defaultValue={aspirante?.vacante} vacio='Seleccione…' />
               </Campo>
               <Campo etiqueta='Fecha de registro'>
-                <Entrada name='fechaRegistro' type='date' defaultValue={aspirante?.fechaRegistro ?? "2026-12-13"} />
+                <Entrada name='fechaRegistro' type='date' readOnly defaultValue={aspirante?.fechaRegistro ?? hoyColombia()} />
               </Campo>
               <Campo etiqueta='Psicólogo asignado'>
-                <Selector name='psicologo' opciones={["Ángela Toro", "Mauricio Henao"]} defaultValue={aspirante?.psicologo} vacio='Sin asignar' />
+                <Entrada name='psicologo' maxLength={500} defaultValue={aspirante?.psicologo} placeholder='Sin asignar' />
               </Campo>
             </Formulario>,
           )}
@@ -166,7 +219,7 @@ export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: bo
                 <Entrada name='apellido2' defaultValue={ap2} />
               </Campo>
               <Campo etiqueta='Tipo de documento' requerido>
-                <Selector name='tipoDocumento' opciones={["CC", "CE", "PPT", "PASAPORTE"]} defaultValue={aspirante?.tipoDocumento ?? "CC"} />
+                <Selector name='tipoDocumento' opciones={conGuardada(tiposDocumento, TIPOS_DOCUMENTO, aspirante?.tipoDocumento ?? "")} defaultValue={aspirante?.tipoDocumento ?? (tiposDocumento.some((o) => o.valor === "CC" && o.activo) ? "CC" : "")} vacio='Seleccione…' />
               </Campo>
               <Campo etiqueta='Sexo' requerido>
                 <Selector name='sexo' opciones={[{ valor: "F", texto: "Femenino" }, { valor: "M", texto: "Masculino" }]} defaultValue={aspirante?.sexo} vacio='Seleccione…' />
@@ -189,7 +242,7 @@ export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: bo
             2,
             <Formulario>
               <Campo etiqueta='Ciudad de residencia'>
-                <Selector opciones={catalogos.ciudades} vacio='Seleccione…' />
+                <SelectorUbicacion etiqueta='Ciudad de residencia' departamentos={departamentos} departamento={lugar.departamento} ciudad={lugar.ciudad} alCambiar={(departamento, ciudad) => setLugar({ departamento, ciudad })} />
               </Campo>
               <Campo etiqueta='Dirección'>
                 <Entrada name='direccion' defaultValue={aspirante?.direccion} />
@@ -203,75 +256,77 @@ export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: bo
             3,
             <Formulario>
               <Campo etiqueta='Nivel académico'>
-                <Selector opciones={["Bachiller", "Técnico", "Tecnólogo", "Profesional", "Especialización", "Maestría"]} defaultValue='Técnico' />
+                <Selector name='nivelAcademico' opciones={["Bachiller", "Técnico", "Tecnólogo", "Profesional", "Especialización", "Maestría"]} defaultValue={aspirante?.nivelAcademico ?? ""} vacio='Seleccione…' />
               </Campo>
               <Campo etiqueta='Última titulación'>
-                <Entrada defaultValue='Técnico en auxiliar de enfermería' />
+                <Entrada name='titulacion' maxLength={500} defaultValue={aspirante?.titulacion} />
               </Campo>
               <Campo etiqueta='Nro. tarjeta profesional'>
-                <Entrada />
+                <Entrada name='tarjetaProfesional' maxLength={20} defaultValue={aspirante?.tarjetaProfesional} />
               </Campo>
               <Campo etiqueta='Estudios actuales' className='lg:col-span-2'>
-                <Entrada placeholder='Ninguno' />
+                <Entrada name='estudiosActuales' maxLength={500} defaultValue={aspirante?.estudiosActuales} placeholder='Ninguno' />
               </Campo>
               <Campo etiqueta='Herramientas ofimáticas'>
-                <Selector opciones={["Básico", "Intermedio", "Avanzado"]} defaultValue='Intermedio' />
+                <Selector name='ofimatica' opciones={["Básico", "Intermedio", "Avanzado"]} defaultValue={aspirante?.ofimatica ?? ""} vacio='Seleccione…' />
               </Campo>
             </Formulario>,
           )}
           {seccion(
             4,
             <div className='flex flex-col gap-3'>
-              {exps.map((x, i) => (
-                <div key={x.id} className='rounded-lg border border-border p-4'>
+              {exps.length === 0 ? <p className='text-sm text-muted-foreground'>Sin experiencia laboral registrada.</p> : null}
+              {exps.map((x) => (
+                <div key={x.posicion} className='rounded-lg border border-border p-4'>
                   <div className='mb-3 flex items-center justify-between'>
-                    <p className='text-sm font-medium text-foreground'>Experiencia {i + 1}</p>
-                    <BotonIcono icono={HiOutlineTrash} etiqueta='Quitar experiencia' tono='peligro' onClick={() => setExps((e) => e.filter((y) => y.id !== x.id))} />
+                    <p className='text-sm font-medium text-foreground'>Experiencia {x.posicion}</p>
+                    <BotonIcono icono={HiOutlineTrash} etiqueta='Quitar experiencia' tono='peligro' onClick={() => setExps((e) => e.filter((y) => y.posicion !== x.posicion))} />
                   </div>
                   <Formulario columnas={4}>
                     <Campo etiqueta='Empresa' className='lg:col-span-2'>
-                      <Entrada defaultValue={x.empresa} />
+                      <Entrada maxLength={200} value={x.empresa} onChange={editarExp(x.posicion, "empresa")} />
                     </Campo>
                     <Campo etiqueta='Cargo desempeñado' className='lg:col-span-2'>
-                      <Entrada defaultValue={x.cargo} />
+                      <Entrada maxLength={150} value={x.cargo} onChange={editarExp(x.posicion, "cargo")} />
                     </Campo>
                     <Campo etiqueta='Fecha de ingreso'>
-                      <Entrada type='date' defaultValue={x.ingreso} />
+                      <Entrada type='date' value={x.ingreso} onChange={editarExp(x.posicion, "ingreso")} />
                     </Campo>
                     <Campo etiqueta='Fecha de retiro'>
-                      <Entrada type='date' defaultValue={x.retiro} />
+                      <Entrada type='date' value={x.retiro} onChange={editarExp(x.posicion, "retiro")} />
                     </Campo>
                     <Campo etiqueta='Jefe inmediato'>
-                      <Entrada defaultValue={x.jefe} />
+                      <Entrada maxLength={150} value={x.jefe} onChange={editarExp(x.posicion, "jefe")} />
                     </Campo>
                     <Campo etiqueta='Teléfono'>
-                      <Entrada defaultValue={x.telefono} />
+                      <Entrada maxLength={20} value={x.telefono} onChange={editarExp(x.posicion, "telefono")} />
                     </Campo>
                     <Campo etiqueta='Motivo de retiro' className='lg:col-span-2'>
-                      <Entrada defaultValue={x.motivo} />
+                      <Entrada maxLength={500} value={x.motivo} onChange={editarExp(x.posicion, "motivo")} />
                     </Campo>
                     <Campo etiqueta='Funciones' className='lg:col-span-2'>
-                      <AreaTexto rows={2} defaultValue={x.funciones} />
+                      <AreaTexto rows={2} value={x.funciones} onChange={editarExp(x.posicion, "funciones")} />
                     </Campo>
                   </Formulario>
                 </div>
               ))}
-              <Boton
-                icono={HiOutlinePlus}
-                className='self-start'
-                onClick={() => setExps((e) => [...e, { id: Date.now(), empresa: "", cargo: "", ingreso: "", retiro: "", motivo: "", jefe: "", telefono: "", funciones: "" }])}>
-                Agregar experiencia
-              </Boton>
+              {exps.length < MAX_EXPERIENCIAS ? (
+                <Boton icono={HiOutlinePlus} className='self-start' onClick={agregarExp}>
+                  Agregar experiencia
+                </Boton>
+              ) : (
+                <p className='text-xs text-muted-foreground'>Se pueden registrar máximo {MAX_EXPERIENCIAS} experiencias.</p>
+              )}
             </div>,
           )}
           {seccion(
             5,
             <Formulario>
               <Campo etiqueta='EPS actual'>
-                <Selector opciones={catalogos.eps} vacio='Seleccione…' />
+                <Selector name='eps' opciones={catalogos.eps} defaultValue={aspirante?.eps ?? ""} vacio='Seleccione…' />
               </Campo>
               <Campo etiqueta='Fondo de pensiones'>
-                <Selector opciones={catalogos.afp} vacio='Seleccione…' />
+                <Selector name='afp' opciones={catalogos.afp} defaultValue={aspirante?.afp ?? ""} vacio='Seleccione…' />
               </Campo>
             </Formulario>,
           )}
@@ -279,24 +334,29 @@ export function FormAspirante({ demo = true, aspirante, catalogos }: { demo?: bo
             6,
             <Formulario columnas={2}>
               <Campo etiqueta='¿Practica actividad física?'>
-                <Selector opciones={["Sí", "No"]} vacio='Seleccione…' />
+                <Selector name='deporte' opciones={["Sí", "No"]} defaultValue={aspirante?.deporte ?? ""} vacio='Seleccione…' />
               </Campo>
-              <Campo etiqueta='¿Consume tabaco?'>
-                <Selector opciones={["Sí", "No"]} vacio='Seleccione…' />
-              </Campo>
-              <Campo etiqueta='Enfermedades o condiciones a tener en cuenta' className='sm:col-span-2'>
-                <AreaTexto rows={2} />
-              </Campo>
+              {conSalud ? (
+                <>
+                  <Campo etiqueta='¿Consume tabaco?'>
+                    <Selector name='fuma' opciones={["Sí", "No"]} defaultValue={aspirante?.fuma ?? ""} vacio='Seleccione…' />
+                  </Campo>
+                  <Campo etiqueta='Enfermedades o condiciones a tener en cuenta' className='sm:col-span-2'>
+                    <AreaTexto name='enfermedad' rows={2} defaultValue={aspirante?.enfermedad} />
+                  </Campo>
+                </>
+              ) : (
+                <p className='self-center text-sm text-muted-foreground'>Su usuario no tiene permiso para ver los datos de salud. Se conservan como están.</p>
+              )}
             </Formulario>,
           )}
           {seccion(
             7,
             <div className='flex flex-col gap-3'>
               <Casilla etiqueta='El aspirante autoriza el tratamiento de sus datos personales (Ley 1581 de 2012).' checked={autoriza} onChange={(e) => setAutoriza(e.target.checked)} />
-              <div className='flex items-center gap-2 text-sm'>
-                <span className='text-muted-foreground'>Consulta de inhabilidades:</span>
-                <Pill tono='exito'>Sin registros</Pill>
-              </div>
+              <Campo etiqueta='Consulta de inhabilidades' ayuda='Escriba el resultado de la consulta.'>
+                <Entrada name='inhabilidades' maxLength={500} defaultValue={aspirante?.inhabilidades} placeholder='Sin consultar' />
+              </Campo>
             </div>,
           )}
         </div>

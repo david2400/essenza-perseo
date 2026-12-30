@@ -3,7 +3,7 @@
 import * as React from "react";
 import { HiOutlineArrowPath, HiOutlineCheckBadge, HiOutlineXCircle } from "react-icons/hi2";
 import { cn } from "@repo/ui/utils";
-import { Aviso, Boton, Confirmar, Entrada, GrillaKpi, Kpi, MESES, Pagina, SeleccionMultiple, Selector, Tabla, Tarjeta, fecha, num, type Columna } from "@/components/perseo";
+import { Aviso, Boton, Campo, Confirmar, Entrada, GrillaKpi, Kpi, MESES, Pagina, SeleccionMultiple, Selector, Tabla, Tarjeta, fecha, num, type Columna } from "@/components/perseo";
 import { consultarEjecucionServerAction, voBoFinalServerAction } from "@/app/[locale]/(protected)/programacion/ejecucion/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { AgruparEjecucion, FiltroVoBoFinal, IEjecucionDia, IFiltroEjecucion, Quincena } from "../models/programacion.interface";
@@ -126,7 +126,7 @@ export function EjecucionManager({ demo = true, filtroInicial, inicial, unidades
       id: "d",
       titulo: "Diferencia (h)",
       valor: (g) => g.ejecutados - g.programados,
-      celda: (g) => <span className={cn("tabular-nums", g.ejecutados - g.programados > 0 ? "text-destructive" : g.ejecutados < g.programados ? "text-[hsl(var(--info))]" : "")}>{horas(g.ejecutados - g.programados)}</span>,
+      celda: (g) => <span className={cn("tabular-nums", g.ejecutados - g.programados > 0 ? "text-destructive" : g.ejecutados < g.programados ? "text-info-text" : "")}>{horas(g.ejecutados - g.programados)}</span>,
       alinear: "der",
     },
     { id: "c", titulo: "Ejecutado / programado", valor: (g) => (g.programados ? g.ejecutados / g.programados : 0), celda: (g) => pct(g.programados, g.ejecutados), alinear: "der" },
@@ -159,24 +159,24 @@ export function EjecucionManager({ demo = true, filtroInicial, inicial, unidades
       }>
       <Tarjeta>
         <div className='flex flex-wrap items-end gap-3'>
-          <Filtro etiqueta='Año'>
+          <Campo etiqueta='Año'>
             <Entrada type='number' className='w-24' value={filtro.anio} min={2000} max={2100} onChange={(e) => cambiar("anio", Number(e.target.value))} />
-          </Filtro>
-          <Filtro etiqueta='Mes'>
+          </Campo>
+          <Campo etiqueta='Mes'>
             <Selector className='w-36' value={String(filtro.mes)} onChange={(e) => cambiar("mes", Number(e.target.value))} opciones={MESES.map((m, i) => ({ valor: String(i + 1), texto: m }))} />
-          </Filtro>
-          <Filtro etiqueta='Periodo'>
+          </Campo>
+          <Campo etiqueta='Periodo'>
             <Selector className='w-52' value={String(filtro.quincena)} onChange={(e) => cambiar("quincena", Number(e.target.value) as Quincena)} opciones={QUINCENAS} />
-          </Filtro>
-          <Filtro etiqueta='Agrupar por'>
+          </Campo>
+          <Campo etiqueta='Agrupar por'>
             <Selector className='w-44' value={filtro.agrupar} onChange={(e) => cambiar("agrupar", e.target.value as AgruparEjecucion)} opciones={AGRUPAR} />
-          </Filtro>
-          <Filtro etiqueta='VoBo final'>
+          </Campo>
+          <Campo etiqueta='VoBo final'>
             <Selector className='w-40' value={filtro.voBoFinal} onChange={(e) => cambiar("voBoFinal", e.target.value as FiltroVoBoFinal)} opciones={VOBO} />
-          </Filtro>
-          <Filtro etiqueta='Unidades'>
+          </Campo>
+          <Campo etiqueta='Unidades'>
             <SeleccionMultiple id='ejec-unidades' opciones={unidades} valor={filtro.unidades.map(String)} alCambiar={(v) => cambiar("unidades", v.map(Number))} vacio='Todas' />
-          </Filtro>
+          </Campo>
           <Boton variante='primario' icono={HiOutlineArrowPath} disabled={ocupado} onClick={() => consultar()}>
             {ocupado ? "Consultando…" : "Consultar"}
           </Boton>
@@ -216,10 +216,3 @@ export function EjecucionManager({ demo = true, filtroInicial, inicial, unidades
     </Pagina>
   );
 }
-
-const Filtro = ({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) => (
-  <div className='space-y-1 text-xs font-medium text-muted-foreground'>
-    <span className='block'>{etiqueta}</span>
-    {children}
-  </div>
-);

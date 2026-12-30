@@ -5,11 +5,27 @@ import { simularLiquidacion, type ISimulacionLiquidacion } from "./simulacion";
 import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
 import { liquidacionRepository } from "./repository";
-import type { ILiquidacion, ISimulacion, ISimulacionForm } from "./types";
+import type { IIndemnizacionForm, ILiquidacion, ISimulacion, ISimulacionForm } from "./types";
 
 export async function avanzarLiquidacionAction(contratoId: number): Promise<ActionResult<ILiquidacion>> {
   try {
     return { success: true, data: await liquidacionRepository.avanzar(contratoId) };
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+export async function regenerarLiquidacionAction(contratoId: number): Promise<ActionResult<ILiquidacion>> {
+  try {
+    return { success: true, data: await liquidacionRepository.regenerar(contratoId) };
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+export async function indemnizacionLiquidacionAction(contratoId: number, f: IIndemnizacionForm): Promise<ActionResult<ILiquidacion>> {
+  try {
+    return { success: true, data: await liquidacionRepository.indemnizacion(contratoId, f) };
   } catch (error) {
     return handleError(error);
   }

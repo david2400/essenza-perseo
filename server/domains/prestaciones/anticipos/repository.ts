@@ -6,6 +6,7 @@ import { modoDemo } from "@/server/lib/fuente-datos";
 import { ServerApiError } from "@/server/lib/types";
 import { anticipoPerseo } from "./perseo";
 import type { IAnticipoCesantias, ICotizacionAnticipo, IMotivoAnticipo, INuevoAnticipo } from "./types";
+import { ahoraColombia } from "@/components/perseo/formato";
 
 /** Anticipos de cesantías por funcionario. En modo demo se liquidan sobre las cesantías ficticias. */
 const MOTIVOS: IMotivoAnticipo[] = [
@@ -68,7 +69,7 @@ export const anticipoRepository = {
       cesantiasPagadas: a.cesantias,
       interesesPagados: a.intereses,
       observacion: a.observacion,
-      creadoEn: new Date().toISOString().slice(0, 19),
+      creadoEn: ahoraColombia(),
       creadoPor: "demo",
     };
     anticipos.set(empleadoId, [nuevo, ...(anticipos.get(empleadoId) ?? [])]);

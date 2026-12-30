@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineArrowUpTray, HiOutlineCog6Tooth, HiOutlineMagnifyingGlass } from "react-icons/hi2";
-import { Aviso, Boton, Campo, CeldaPie, Confirmar, GrillaKpi, Kpi, MESES, Pagina, PestanaContenido, Pestanas, Pill, Selector, Tabla, TablasReporte, Tarjeta, cop, notificar, num, type Columna } from "@/components/perseo";
+import { Aviso, Boton, Campo, CeldaPie, Confirmar, GrillaKpi, Kpi, MESES, Pagina, PestanaContenido, Pestanas, Pill, Selector, Tabla, TablasReporte, Tarjeta, cop, notificar, num, type Columna, Indicacion } from "@/components/perseo";
 import { consultarContableServerAction, generarContableServerAction, monitorContableServerAction, pasarASiesaServerAction } from "@/app/[locale]/(protected)/archivos/contables/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IEncabezadoContable, ILineaContable, IMigracionSiesa, IResultadoContable, ITablaReporte } from "../models/contables.interface";
@@ -161,6 +161,11 @@ export function ContablesManager({ demo = true, unidades }: { demo?: boolean; un
         </Tarjeta>
       ) : null}
 
+      {resultado || monitor || migrados || ocupado ? null : (
+        <Indicacion titulo='Consulte un periodo' className='mt-4'>
+          Elija el año, el mes y la unidad de pago. Consultar muestra la contabilización existente y Generar la crea.
+        </Indicacion>
+      )}
       {resultado || monitor ? (
         <div className='mt-4'>
           {resultado && resultado.lineas.length ? (

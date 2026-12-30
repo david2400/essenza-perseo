@@ -1,6 +1,7 @@
 /** @format */
 
 import type { Metadata } from "next";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getLiquidacion, getLiquidacionesPendientes, type ILiquidacion } from "@/server/domains/nomina/liquidacion";
@@ -19,5 +20,5 @@ export default async function LiquidacionPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="las liquidaciones" detalle={(e as Error).message} />;
   }
-  return <LiquidacionManager pendientes={pendientes} inicial={inicial} />;
+  return <LiquidacionManager demo={modoDemo()} pendientes={pendientes} inicial={inicial} />;
 }

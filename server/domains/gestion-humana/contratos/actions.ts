@@ -29,6 +29,14 @@ export async function validarRetiroAction(contratoId: number): Promise<ActionRes
   }
 }
 
+export async function vacacionesPendientesAction(empleadoId: number, hasta: string): Promise<ActionResult<number | null>> {
+  try {
+    return { success: true, data: await contratoRepository.vacacionesPendientes(empleadoId, hasta) };
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
 export async function retirarEmpleadoAction(p: IRetiro): Promise<ActionResult<IContrato>> {
   try {
     return { success: true, data: await contratoRepository.retirar(p) };

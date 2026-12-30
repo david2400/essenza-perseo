@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import type { IconType } from "react-icons";
-import { HiOutlineBeaker } from "react-icons/hi2";
+import { HiOutlineBeaker, HiOutlineInformationCircle } from "react-icons/hi2";
 import { cn } from "@repo/ui/utils";
 import { iniciales } from "./formato";
 
@@ -63,7 +63,7 @@ export function BotonIcono({
       aria-label={etiqueta}
       title={etiqueta}
       className={cn(
-        "focus-ring grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        "focus-ring grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11",
         tono === "peligro" && "hover:bg-destructive/10 hover:text-destructive",
         className,
       )}
@@ -78,10 +78,10 @@ export function BotonIcono({
 export type Tono = "exito" | "advertencia" | "peligro" | "info" | "neutro" | "primario";
 
 const TONOS: Record<Tono, string> = {
-  exito: "bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] ring-[hsl(var(--success)/0.25)]",
-  advertencia: "bg-[hsl(var(--warning)/0.12)] text-[hsl(30_80%_32%)] ring-[hsl(var(--warning)/0.3)]",
-  peligro: "bg-destructive/10 text-destructive ring-destructive/25",
-  info: "bg-[hsl(var(--info)/0.1)] text-[hsl(var(--info))] ring-[hsl(var(--info)/0.25)]",
+  exito: "bg-[hsl(var(--success)/0.1)] text-success-text ring-[hsl(var(--success)/0.25)]",
+  advertencia: "bg-[hsl(var(--warning)/0.12)] text-warning-text ring-[hsl(var(--warning)/0.3)]",
+  peligro: "bg-destructive/10 text-destructive-text ring-destructive/25",
+  info: "bg-[hsl(var(--info)/0.1)] text-info-text ring-[hsl(var(--info)/0.25)]",
   neutro: "bg-muted text-muted-foreground ring-border",
   primario: "bg-accent text-accent-foreground ring-primary/20",
 };
@@ -175,10 +175,10 @@ export function Kpi({
 }) {
   const fondo: Record<Tono, string> = {
     primario: "bg-accent text-primary",
-    exito: "bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))]",
-    advertencia: "bg-[hsl(var(--warning)/0.12)] text-[hsl(30_80%_38%)]",
-    peligro: "bg-destructive/10 text-destructive",
-    info: "bg-[hsl(var(--info)/0.1)] text-[hsl(var(--info))]",
+    exito: "bg-[hsl(var(--success)/0.1)] text-success-text",
+    advertencia: "bg-[hsl(var(--warning)/0.12)] text-warning-text",
+    peligro: "bg-destructive/10 text-destructive-text",
+    info: "bg-[hsl(var(--info)/0.1)] text-info-text",
     neutro: "bg-muted text-muted-foreground",
   };
   return (
@@ -235,9 +235,18 @@ export function Aviso({
       {Icono ? <Icono className='mt-0.5 h-4 w-4 shrink-0' aria-hidden='true' /> : null}
       <div className='min-w-0'>
         {titulo ? <p className='font-medium'>{titulo}</p> : null}
-        {children ? <div className={cn(titulo && "mt-0.5", "opacity-90")}>{children}</div> : null}
+        {children ? <div className={cn(titulo && "mt-0.5")}>{children}</div> : null}
       </div>
     </div>
+  );
+}
+
+/** Qué hacer en una pantalla que abre sin resultados: se muestra hasta la primera consulta. */
+export function Indicacion({ titulo, children, className }: { titulo: string; children?: React.ReactNode; className?: string }) {
+  return (
+    <Aviso tono='info' icono={HiOutlineInformationCircle} titulo={titulo} className={className}>
+      {children}
+    </Aviso>
   );
 }
 
@@ -295,7 +304,7 @@ export function Pagina({
             {demo ? (
               <span
                 title='Pantalla con datos de ejemplo: perseo_java aún no expone este servicio.'
-                className='inline-flex items-center gap-1 rounded-full bg-[hsl(var(--warning)/0.12)] px-2 py-0.5 text-[11px] font-medium text-[hsl(30_80%_32%)] ring-1 ring-inset ring-[hsl(var(--warning)/0.3)]'>
+                className='inline-flex items-center gap-1 rounded-full bg-[hsl(var(--warning)/0.12)] px-2 py-0.5 text-[11px] font-medium text-warning-text ring-1 ring-inset ring-[hsl(var(--warning)/0.3)]'>
                 <HiOutlineBeaker className='h-3 w-3' aria-hidden='true' />
                 Datos de ejemplo
               </span>
@@ -314,8 +323,12 @@ export function Pagina({
 /* Formularios -----------------------------------------------------------------------------------*/
 
 const control =
-  "h-9 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-[var(--shadow-xs)] outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:shadow-[0_0_0_3px_hsl(var(--ring)/0.16)] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-[invalid=true]:border-destructive";
+  "h-9 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-[var(--shadow-xs)] outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:shadow-[0_0_0_3px_hsl(var(--ring)/0.16)] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-[invalid=true]:border-destructive";
 
+/**
+ * Etiqueta con su control. Enlaza la etiqueta sola: usa `htmlFor`, el `id` del control o uno generado. Si el contenido
+ * no es un único control del kit (varios campos juntos), la etiqueta nombra al grupo.
+ */
 export function Campo({
   etiqueta,
   ayuda,
@@ -333,13 +346,28 @@ export function Campo({
   className?: string;
   htmlFor?: string;
 }) {
+  const generado = React.useId();
+  const hijo = React.isValidElement<{ id?: string }>(children) ? children : null;
+  const esControl = hijo !== null && (hijo.type === Entrada || hijo.type === Selector || hijo.type === AreaTexto);
+  const id = htmlFor ?? hijo?.props.id ?? (esControl ? generado : undefined);
+  const texto = (
+    <>
+      {etiqueta}
+      {requerido ? <span className='ml-0.5 text-destructive' aria-hidden='true'>*</span> : null}
+    </>
+  );
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <label htmlFor={htmlFor} className='text-xs font-medium text-foreground'>
-        {etiqueta}
-        {requerido ? <span className='ml-0.5 text-destructive' aria-hidden='true'>*</span> : null}
-      </label>
-      {children}
+    <div role={id ? undefined : "group"} aria-labelledby={id ? undefined : generado} className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+      {id ? (
+        <label htmlFor={id} className='text-xs font-medium text-foreground'>
+          {texto}
+        </label>
+      ) : (
+        <span id={generado} className='text-xs font-medium text-foreground'>
+          {texto}
+        </span>
+      )}
+      {esControl && !hijo.props.id ? React.cloneElement(hijo, { id }) : children}
       {error ? <p className='text-xs text-destructive'>{error}</p> : ayuda ? <p className='text-xs text-muted-foreground'>{ayuda}</p> : null}
     </div>
   );
@@ -365,9 +393,15 @@ export const Selector = React.forwardRef<
   HTMLSelectElement,
   React.SelectHTMLAttributes<HTMLSelectElement> & { opciones: (Opcion | string)[]; vacio?: string }
 >(function Selector({ className, opciones, vacio, ...props }, ref) {
+  // Sin esto el navegador muestra la primera opción aunque el valor sea otro: parece elegida y no lo está.
+  const actual = props.value ?? props.defaultValue;
+  const valores = opciones.map((o) => (typeof o === "string" ? o : o.valor));
+  const fuera = props.multiple || actual === undefined || valores.includes(String(actual)) || (actual === "" && vacio !== undefined) ? null : String(actual);
   return (
-    <select ref={ref} className={cn(control, "appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22 fill=%22%236b7280%22><path d=%22M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z%22/></svg>')] bg-[length:1rem] bg-[right_0.6rem_center] bg-no-repeat pr-8", className)} {...props}>
+    <select ref={ref} className={cn(control, "appearance-none selector-flecha pr-8", className)} {...props}>
+      {fuera === "" ? <option value=''>Seleccione…</option> : null}
       {vacio !== undefined ? <option value=''>{vacio}</option> : null}
+      {fuera ? <option value={fuera}>{`${fuera} (no está en la lista)`}</option> : null}
       {opciones.map((o) => {
         const op = typeof o === "string" ? { valor: o, texto: o } : o;
         return (

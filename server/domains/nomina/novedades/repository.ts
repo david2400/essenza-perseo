@@ -5,7 +5,8 @@ import { CONCEPTOS_NOVEDAD, NOVEDADES } from "@/server/demo/nomina";
 import { ServerApiError } from "@/server/lib/types";
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { novedadPerseo } from "./perseo";
-import type { IConceptoNomina, INovedad, INovedadForm, IPlanoDdnFila } from "./types";
+import { VACACIONES_APARTE, type IConceptoNomina, type INovedad, type INovedadForm, type IPlanoDdnFila } from "./types";
+import { hoyColombia } from "@/components/perseo/formato";
 
 /** Novedades de nómina. PERSEO_DEMO=true: datos de ejemplo; si no, perseo.ts (/api/payroll/novelties). */
 let novedades: INovedad[] = [...NOVEDADES];
@@ -15,9 +16,10 @@ export const novedadRepository = {
     if (!modoDemo()) return novedadPerseo.list();
     return novedades;
   },
+  /** Conceptos del formulario. Como en el PHP, las vacaciones no se ofrecen: se registran en su módulo, que valida cruces. */
   async conceptos(): Promise<IConceptoNomina[]> {
-    if (!modoDemo()) return novedadPerseo.conceptos();
-    return CONCEPTOS_NOVEDAD;
+    const todos = modoDemo() ? CONCEPTOS_NOVEDAD : await novedadPerseo.conceptos();
+    return todos.filter((c) => c.clase !== "vacaciones");
   },
   async guardar(f: INovedadForm): Promise<INovedad> {
     if (!modoDemo()) return novedadPerseo.guardar(f);
@@ -25,6 +27,7 @@ export const novedadRepository = {
     if (!e) throw new ServerApiError({ message: "El empleado no tiene contrato activo.", status: 409 });
     const c = CONCEPTOS_NOVEDAD.find((x) => x.id === f.conceptoId);
     if (!c) throw new ServerApiError({ message: "Seleccione un concepto válido.", status: 400 });
+    if (c.clase === "vacaciones") throw new ServerApiError({ message: VACACIONES_APARTE, status: 409 });
     if (!f.fechaInicial) throw new ServerApiError({ message: "La fecha inicial es obligatoria.", status: 400 });
     if (f.fechaFinal && f.fechaFinal < f.fechaInicial) throw new ServerApiError({ message: "La fecha final no puede ser menor que la inicial.", status: 400 });
     const cantidad = Number(f.cantidad ?? 1);
@@ -68,7 +71,7 @@ export const novedadRepository = {
         const [cedula = "", concepto = "", valor = "", cuotas = "1"] = l.split(separador).map((x) => x.trim());
         const e = ACTIVOS.find((x) => x.cedula === cedula);
         const v = Number(valor);
-        const resultado = !e ? "Error: cédula no existe o sin contrato activo" : !CONCEPTOS_NOVEDAD.some((c) => c.abreviado === concepto || c.id === concepto) ? "Error: concepto no existe" : !(v > 0) ? "Error: valor inválido" : "OK";
+        const resultado = !e ? "Error: cédula no existe o sin contrato activo" : !CONCEPTOS_NOVEDAD.some((c) => c.abreviado === concepto || c.id === concepto && c.clase !== "vacaciones") ? "Error: concepto no existe o no se permite" : !(v > 0) ? "Error: valor inválido" : "OK";
         return { fila: i + 1, cedula, nombre: e?.nombre ?? "—", concepto, valor: v || 0, cuotas: Number(cuotas) || 1, resultado };
       });
   },
@@ -78,7 +81,7 @@ export const novedadRepository = {
     for (const f of validas) {
       const c = CONCEPTOS_NOVEDAD.find((x) => x.abreviado === f.concepto || x.id === f.concepto)!;
       const e = ACTIVOS.find((x) => x.cedula === f.cedula)!;
-      await novedadRepository.guardar({ empleadoId: e.id, conceptoId: c.id, fechaInicial: new Date().toISOString().slice(0, 10), valor: f.valor, cantidad: f.cuotas, observacion: "Plano DDN" });
+      await novedadRepository.guardar({ empleadoId: e.id, conceptoId: c.id, fechaInicial: hoyColombia(), valor: f.valor, cantidad: f.cuotas, observacion: "Plano DDN" });
     }
     return validas.length;
   },

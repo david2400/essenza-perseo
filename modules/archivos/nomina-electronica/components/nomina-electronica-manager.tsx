@@ -3,7 +3,7 @@
 import * as React from "react";
 import { HiOutlineCog6Tooth, HiOutlineMagnifyingGlass, HiOutlinePaperAirplane, HiOutlineTrash } from "react-icons/hi2";
 import { cn } from "@repo/ui/utils";
-import { Aviso, Boton, Campo, Casilla, Confirmar, Datos, GrillaKpi, Kpi, MESES, Pagina, PanelLateral, PestanaContenido, Pestanas, Pill, Selector, Tabla, Tarjeta, cop, notificar, num, type Columna } from "@/components/perseo";
+import { Aviso, Boton, Campo, Casilla, Confirmar, Datos, GrillaKpi, Kpi, MESES, Pagina, PanelLateral, PestanaContenido, Pestanas, Pill, Selector, Tabla, Tarjeta, cop, notificar, num, type Columna, Indicacion } from "@/components/perseo";
 import {
   cambiarEnvioNelServerAction,
   documentoNelServerAction,
@@ -172,6 +172,11 @@ export function NominaElectronicaManager({ demo = true }: { demo?: boolean }) {
         </Aviso>
       ) : null}
 
+      {datos || ocupado ? null : (
+        <Indicacion titulo='Consulte un periodo' className='mt-4'>
+          Elija el año, el mes y el tipo de nota y pulse Consultar para ver los documentos y su envío a la DIAN.
+        </Indicacion>
+      )}
       {datos ? (
         <>
           <div className='mt-4'>

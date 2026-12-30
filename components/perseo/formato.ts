@@ -24,6 +24,12 @@ export function fecha(iso: string | null | undefined) {
   return a && m && d ? `${d}/${m}/${a}` : iso;
 }
 
+/** Hoy (yyyy-mm-dd) en Colombia. `new Date().toISOString()` da la fecha UTC: desde las 7 p. m. ya es el día siguiente. */
+export const hoyColombia = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+
+/** Fecha y hora (yyyy-mm-ddThh:mm:ss) en Colombia. */
+export const ahoraColombia = () => new Date().toLocaleString("sv-SE", { timeZone: "America/Bogota" }).replace(" ", "T");
+
 export const MESES = [
   "Enero",
   "Febrero",

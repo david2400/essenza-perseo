@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineArrowsRightLeft, HiOutlineCheck, HiOutlineLockClosed, HiOutlineLockOpen, HiOutlineMagnifyingGlass, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi2";
-import { Aviso, Boton, BotonIcono, Campo, Casilla, Entrada, MESES, Pagina, Persona, PestanaContenido, Pestanas, Pill, SeleccionMultiple, Selector, Tabla, Tarjeta, fecha, type Columna } from "@/components/perseo";
+import { Boton, BotonIcono, Campo, Casilla, Entrada, MESES, Pagina, Persona, PestanaContenido, Pestanas, Pill, SeleccionMultiple, Selector, Tabla, Tarjeta, fecha, type Columna, Indicacion } from "@/components/perseo";
 import {
   alternarBloqueoServerAction,
   guardarBloqueoServerAction,
@@ -122,6 +122,11 @@ function Programadores({ empleados, areas, cargos }: { empleados: IEmpleadoProgr
           </Boton>
         </div>
       </Tarjeta>
+      {filas || ocupado ? null : (
+        <Indicacion titulo='Consulte los empleados'>
+          Use los filtros que necesite y pulse Consultar. Después marque a quiénes les cambia el programador.
+        </Indicacion>
+      )}
       {filas ? (
         <Tarjeta
           titulo='Empleados'

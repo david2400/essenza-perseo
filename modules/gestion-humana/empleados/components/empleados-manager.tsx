@@ -3,17 +3,26 @@
 import * as React from "react";
 import { HiOutlineDocumentText, HiOutlineEye, HiOutlinePencilSquare, HiOutlinePlus, HiOutlineUserGroup, HiOutlineUserPlus, HiOutlineUserMinus, HiOutlineClock } from "react-icons/hi2";
 import { Link, useRouter } from "@/shared/i18n/routing";
-import { Pagina, Tabla, Persona, Estado, Selector, Kpi, GrillaKpi, BotonIcono, clasesBoton, fecha, type Columna } from "@/components/perseo";
+import { Pagina, Tabla, Persona, Estado, Selector, Kpi, GrillaKpi, BotonIcono, clasesBoton, cambiarParametros, fecha, type Columna } from "@/components/perseo";
 import type { ICatalogos } from "@/server/domains/catalogos/types";
 import type { IEmpleado } from "../models/empleado.interface";
 
 const FILTROS_INICIALES = { estado: "Activo", unidad: "", area: "", centro: "", tipo: "" };
+type Filtros = typeof FILTROS_INICIALES;
+/** En la dirección, "todos los estados" (valor vacío) se escribe así, para no confundirlo con el filtro inicial. */
+const TODOS = "todos";
+
+/** Primer día del mes subsiguiente: "por vencer" son los contratos que terminan este mes o el próximo (`hoy`: yyyy-mm-dd). */
+const limitePorVencer = (hoy: string) => {
+  const [anio = 0, mes = 1] = hoy.split("-").map(Number);
+  return new Date(Date.UTC(anio, mes + 1, 1)).toISOString().slice(0, 10);
+};
 
 /** Listado de empleados con filtros (Empleados_controller::listar del PHP). */
-export function EmpleadosManager({ demo = true, initialData, catalogos }: { demo?: boolean; initialData: IEmpleado[]; catalogos: ICatalogos }) {
+export function EmpleadosManager({ demo = true, initialData, catalogos, filtros, hoy }: { demo?: boolean; initialData: IEmpleado[]; catalogos: ICatalogos; filtros?: Partial<Filtros>; hoy: string }) {
   const EMPLEADOS = initialData;
   const router = useRouter();
-  const [f, setF] = React.useState(FILTROS_INICIALES);
+  const [f, setF] = React.useState<Filtros>({ ...FILTROS_INICIALES, ...filtros, ...(filtros?.estado === TODOS ? { estado: "" } : {}) });
   const filas = React.useMemo(
     () =>
       EMPLEADOS.filter(
@@ -28,7 +37,8 @@ export function EmpleadosManager({ demo = true, initialData, catalogos }: { demo
   );
 
   const activos = EMPLEADOS.filter((e) => e.estado === "Activo").length;
-  const porVencer = EMPLEADOS.filter((e) => e.estado === "Activo" && e.fechaFinContrato && e.fechaFinContrato < "2027-02-01").length;
+  const limite = limitePorVencer(hoy);
+  const porVencer = EMPLEADOS.filter((e) => e.estado === "Activo" && e.fechaFinContrato && e.fechaFinContrato < limite).length;
 
   const columnas: Columna<IEmpleado>[] = [
     {
@@ -60,7 +70,11 @@ export function EmpleadosManager({ demo = true, initialData, catalogos }: { demo
     },
   ];
 
-  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLSelectElement>) => setF((x) => ({ ...x, [k]: ev.target.value }));
+  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLSelectElement>) => {
+    const v = ev.target.value;
+    setF((x) => ({ ...x, [k]: v }));
+    cambiarParametros({ [k]: v === FILTROS_INICIALES[k] ? null : v || TODOS });
+  };
 
   return (
     <Pagina
@@ -76,9 +90,9 @@ export function EmpleadosManager({ demo = true, initialData, catalogos }: { demo
       }>
       <GrillaKpi>
         <Kpi etiqueta='Empleados activos' valor={activos.toLocaleString("es-CO")} icono={HiOutlineUserGroup} />
-        <Kpi etiqueta='Ingresos del mes' valor={EMPLEADOS.filter((e) => e.fechaIngreso.startsWith("2026-12")).length} icono={HiOutlineUserPlus} tono='exito' />
+        <Kpi etiqueta='Ingresos del mes' valor={EMPLEADOS.filter((e) => e.fechaIngreso.startsWith(hoy.slice(0, 7))).length} icono={HiOutlineUserPlus} tono='exito' />
         <Kpi etiqueta='Retirados' valor={EMPLEADOS.filter((e) => e.estado === "Retirado").length} icono={HiOutlineUserMinus} tono='peligro' />
-        <Kpi etiqueta='Contratos por vencer' valor={porVencer} detalle='Antes del 01/02/2027' icono={HiOutlineClock} tono='advertencia' />
+        <Kpi etiqueta='Contratos por vencer' valor={porVencer} detalle={`Antes del ${fecha(limite)}`} icono={HiOutlineClock} tono='advertencia' />
       </GrillaKpi>
 
       <div className='rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-xs)] sm:p-5'>

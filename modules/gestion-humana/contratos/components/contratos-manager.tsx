@@ -3,18 +3,18 @@
 import * as React from "react";
 import { HiOutlineClock, HiOutlineDocumentText, HiOutlineArrowPath } from "react-icons/hi2";
 import { useRouter } from "@/shared/i18n/routing";
-import { GrillaKpi, Kpi, Pagina, Persona, Pill, Selector, Tabla, Tarjeta, cop, fecha, type Columna } from "@/components/perseo";
+import { GrillaKpi, Kpi, Pagina, Persona, Pill, Selector, Tabla, Tarjeta, cop, fecha, hoyColombia, type Columna } from "@/components/perseo";
 import type { ICatalogos } from "@/server/domains/catalogos/types";
 import { ESTADO_CONTRATO, type IContrato } from "../models/contrato.interface";
 
 const tono = { A: "exito", X: "advertencia", R: "peligro", I: "neutro" } as const;
-const HOY = "2026-12-13";
-const diasHasta = (iso: string) => Math.round((Date.parse(iso) - Date.parse(HOY)) / 86_400_000);
 
 /** Contratos de todos los empleados con vencimientos y otro sí. */
 export function ContratosManager({ demo = true, initialData, catalogos }: { demo?: boolean; initialData: IContrato[]; catalogos: ICatalogos }) {
   const CONTRATOS = initialData;
   const router = useRouter();
+  const [hoy] = React.useState(hoyColombia);
+  const diasHasta = (iso: string) => Math.round((Date.parse(iso) - Date.parse(hoy)) / 86_400_000);
   const [estado, setEstado] = React.useState("A");
   const [tipo, setTipo] = React.useState("");
   const [vence, setVence] = React.useState("");
@@ -57,7 +57,7 @@ export function ContratosManager({ demo = true, initialData, catalogos }: { demo
         <Kpi etiqueta='Contratos vigentes' valor={vigentes.length} icono={HiOutlineDocumentText} />
         <Kpi etiqueta='Vencen en 30 días' valor={por(30)} icono={HiOutlineClock} tono='peligro' />
         <Kpi etiqueta='Vencen en 60 días' valor={por(60)} icono={HiOutlineClock} tono='advertencia' />
-        <Kpi etiqueta='Otro sí este año' valor={CONTRATOS.filter((c) => c.otroSi > 0 && c.fechaInicio.startsWith("2026")).length} icono={HiOutlineArrowPath} tono='info' />
+        <Kpi etiqueta='Otro sí este año' valor={CONTRATOS.filter((c) => c.otroSi > 0 && c.fechaInicio.startsWith(hoy.slice(0, 4))).length} icono={HiOutlineArrowPath} tono='info' />
       </GrillaKpi>
       <Tarjeta>
         <Tabla

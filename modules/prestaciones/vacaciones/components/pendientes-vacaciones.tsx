@@ -7,10 +7,11 @@ import { fechaFinVacacionesServerAction, grabarVacacionesServerAction, pendiente
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { BuscadorEmpleado } from "./buscador";
 import type { IEmpleadoVacaciones, IPendienteVacaciones, OperadorPeriodos } from "../models/prestacion.interface";
+import { hoyColombia } from "@/components/perseo/formato";
 
 type Edicion = { dias: string; inicio: string; fin: string; diasReales: number | null; tipo: "" | "DAYS" | "MONEY" };
 const OPERADORES = ["<", "<=", "=", ">=", ">"].map((o) => ({ valor: o, texto: o }));
-const primerDiaMes = () => `${new Date().toISOString().slice(0, 7)}-01`;
+const primerDiaMes = () => `${hoyColombia().slice(0, 7)}-01`;
 
 /**
  * Vacaciones pendientes (pestaña 1 del PHP): se filtra por funcionario o unidades y periodos; por cada fila se
@@ -21,7 +22,7 @@ export function PendientesVacaciones({ unidades, empleados, alGrabar }: { unidad
   const [uni, setUni] = React.useState<string[]>([]);
   const [operador, setOperador] = React.useState<OperadorPeriodos>(">=");
   const [periodos, setPeriodos] = React.useState("");
-  const [hasta, setHasta] = React.useState(new Date().toISOString().slice(0, 10));
+  const [hasta, setHasta] = React.useState(hoyColombia());
   const [filas, setFilas] = React.useState<IPendienteVacaciones[] | null>(null);
   const [ed, setEd] = React.useState<Record<number, Edicion>>({});
   const [ocupado, setOcupado] = React.useState(false);

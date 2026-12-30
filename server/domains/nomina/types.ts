@@ -114,6 +114,8 @@ export interface IDetalleNomina {
 }
 
 export interface ILiquidacionItem {
+  /** Distingue dos líneas del mismo concepto. */
+  id?: string;
   concepto: string;
   dias: number;
   base: number;
@@ -135,6 +137,18 @@ export interface ILiquidacion {
   deducciones: ILiquidacionItem[];
   total: number;
   estado: "Simulada" | "Generada" | "Asentada";
+  /** Solo con Perseo: decisión de la indemnización (Contratos.Indemnizacion); null si falta tomarla. */
+  indemnizacion?: "S" | "N" | null;
+  /** Valor de la novedad 81. */
+  valorIndemnizacion?: number | null;
+  /** false: la novedad 81 existe pero falta volver a generar para que entre a la liquidación. */
+  indemnizacionIncluida?: boolean;
+}
+
+export interface IIndemnizacionForm {
+  incluye: boolean;
+  valor: number;
+  observacion: string;
 }
 
 export interface ISimulacionForm {

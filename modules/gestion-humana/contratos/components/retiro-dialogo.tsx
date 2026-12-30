@@ -3,11 +3,14 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { HiOutlineExclamationCircle, HiXMark } from "react-icons/hi2";
-import { Aviso, Boton, Campo, Entrada, AreaTexto, Selector } from "@/components/perseo";
-import { retirarEmpleadoServerAction, validarRetiroServerAction } from "@/app/[locale]/(protected)/gestion-humana/contratos/actions";
+import { Aviso, Boton, Campo, Entrada, AreaTexto, Selector, fecha } from "@/components/perseo";
+import { retirarEmpleadoServerAction, vacacionesPendientesServerAction, validarRetiroServerAction } from "@/app/[locale]/(protected)/gestion-humana/contratos/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IEmpleado } from "../../empleados/models/empleado.interface";
 import type { IContrato } from "../models/contrato.interface";
+import { hoyColombia } from "@/components/perseo/formato";
+
+/** Hoy en Colombia (AAAA-MM-DD); toISOString daría la fecha UTC, un día adelantada en la noche. */
 
 /**
  * Retiro del empleado. Regla del PHP (validarRetiroEmpleado): no se puede retirar si existe
@@ -40,6 +43,21 @@ export function RetiroDialogo({
     setBloqueo(null);
     void ejecutarAccion(() => validarRetiroServerAction(contrato.id)).then((b) => setBloqueo(b ?? null));
   }, [abierto, contrato]);
+
+  // Periodos de vacaciones pendientes a la fecha de retiro elegida (o a hoy). undefined = consultando, null = no disponible.
+  const [vacaciones, setVacaciones] = React.useState<number | null | undefined>(undefined);
+  const corte = fechaRetiro >= "2000-01-01" ? fechaRetiro : hoyColombia();
+  React.useEffect(() => {
+    if (!abierto) return;
+    let vigente = true;
+    setVacaciones(undefined);
+    vacacionesPendientesServerAction(empleado.id, corte)
+      .then((r) => vigente && setVacaciones(r.success ? (r.data ?? null) : null))
+      .catch(() => vigente && setVacaciones(null));
+    return () => {
+      vigente = false;
+    };
+  }, [abierto, empleado.id, corte]);
 
   const confirmar = async () => {
     if (!contrato) return;
@@ -74,18 +92,16 @@ export function RetiroDialogo({
                 {bloqueo}
               </Aviso>
             ) : null}
-            <dl className='grid grid-cols-3 gap-3 rounded-lg bg-muted/60 p-3 text-xs'>
+            <dl className='grid grid-cols-2 gap-3 rounded-lg bg-muted/60 p-3 text-xs'>
               <div>
                 <dt className='text-muted-foreground'>Contrato activo</dt>
                 <dd className='mt-0.5 font-medium text-foreground'>{contrato ? `Nro. ${contrato.nro}` : "—"}</dd>
               </div>
               <div>
-                <dt className='text-muted-foreground'>Último periodo pagado</dt>
-                <dd className='mt-0.5 font-medium text-foreground'>Noviembre 2026 Q2</dd>
-              </div>
-              <div>
-                <dt className='text-muted-foreground'>Vacaciones pendientes</dt>
-                <dd className='mt-0.5 font-medium text-foreground'>{(empleado.id % 15) + 3} días</dd>
+                <dt className='text-muted-foreground'>Periodos de vacaciones pendientes al {fecha(corte)}</dt>
+                <dd className='mt-0.5 font-medium text-foreground'>
+                  {vacaciones === undefined ? "Consultando…" : vacaciones === null ? "No disponible" : vacaciones.toLocaleString("es-CO")}
+                </dd>
               </div>
             </dl>
             <Campo etiqueta='Motivo de retiro' requerido htmlFor='ret-motivo'>

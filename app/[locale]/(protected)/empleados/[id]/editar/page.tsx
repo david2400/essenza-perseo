@@ -3,8 +3,9 @@
 import type { Metadata } from "next";
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { notFound, unstable_rethrow } from "next/navigation";
-import { getEmpleadoById, type IEmpleado } from "@/server/domains/gestion-humana/empleados";
+import { getCapacidadCredito, getEmpleadoById, getFotoEmpleado, getListasIdentidad, type IEmpleado, type IFotoEmpleado, type IListasIdentidad } from "@/server/domains/gestion-humana/empleados";
 import { getCatalogos, type ICatalogos } from "@/server/domains/catalogos";
+import { getDepartamentos, type IUbicacion } from "@/server/domains/servicios/viaticos";
 import { FormEmpleado } from "@/modules/gestion-humana/empleados";
 import { ErrorCarga } from "@/modules/shared";
 
@@ -15,11 +16,15 @@ export default async function EditarEmpleadoPage({ params }: { params: Promise<{
   if (!Number.isInteger(empleadoId) || empleadoId <= 0) notFound();
   let empleado: IEmpleado;
   let catalogos: ICatalogos;
+  let departamentos: IUbicacion[];
+  let capacidad: number | null;
+  let foto: IFotoEmpleado;
+  let listas: IListasIdentidad;
   try {
-    [empleado, catalogos] = await Promise.all([getEmpleadoById(empleadoId), getCatalogos()]);
+    [empleado, catalogos, departamentos, capacidad, foto, listas] = await Promise.all([getEmpleadoById(empleadoId), getCatalogos(), getDepartamentos(), getCapacidadCredito(empleadoId), getFotoEmpleado(empleadoId), getListasIdentidad()]);
   } catch (e) {
     unstable_rethrow(e);
     return <ErrorCarga recurso="el empleado" detalle={(e as Error).message} />;
   }
-  return <FormEmpleado demo={modoDemo()} empleado={empleado} catalogos={catalogos} />;
+  return <FormEmpleado demo={modoDemo()} empleado={empleado} catalogos={catalogos} departamentos={departamentos} listas={listas} capacidad={capacidad} foto={foto} />;
 }

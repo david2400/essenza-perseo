@@ -122,7 +122,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
 function extractErrorMessage(body: unknown, status: number): string {
   // If body is null or undefined, return status-based message
   if (!body) {
-    return `API request failed with status ${status}`;
+    return `El servicio respondió con un error (código ${status}).`;
   }
 
   // If body is a string, return it directly
@@ -155,6 +155,12 @@ function extractErrorMessage(body: unknown, status: number): string {
         ? bodyObj.detalles.filter((d: unknown) => typeof d === 'string' && d)
         : [];
       return detalles.length ? `${bodyObj.mensaje}: ${detalles.join('; ')}` : bodyObj.mensaje;
+    }
+
+    // Perseo: { message, field_errors: [{ field, message }] }. Se dice qué dato está mal, no solo el resumen.
+    if (Array.isArray(bodyObj.field_errors) && bodyObj.field_errors.length > 0) {
+      const mensajes = [...new Set(bodyObj.field_errors.map((e: { message?: unknown }) => (typeof e?.message === 'string' ? e.message : '')).filter(Boolean))];
+      if (mensajes.length) return `${mensajes.join('. ')}.`;
     }
 
     const messageProps = [
@@ -198,7 +204,7 @@ function extractErrorMessage(body: unknown, status: number): string {
   }
 
   // Fallback to status-based message
-  return `API request failed with status ${status}`;
+  return `El servicio respondió con un error (código ${status}).`;
 }
 
 // ─── Core fetch wrapper ─────────────────────────────────────────────────────
@@ -219,6 +225,30 @@ function senalConTimeout(method: string, signal?: AbortSignal | null): AbortSign
   if (method !== 'GET' || GET_TIMEOUT_MS === 0) return signal ?? undefined;
   const timeout = AbortSignal.timeout(GET_TIMEOUT_MS);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+/** Nombre del servicio para los mensajes que ve el usuario. */
+function nombreServicio(baseUrl?: string): string {
+  if (baseUrl === env.perseoBaseUrl) return 'Perseo';
+  if (baseUrl === env.accessControlBaseUrl) return 'el servicio de personas y permisos';
+  if (baseUrl === env.parametrosBaseUrl) return 'el servicio de parámetros';
+  return 'el servicio';
+}
+
+/**
+ * fetch rechaza con TimeoutError (AbortSignal.timeout) o con TypeError "fetch failed" si no hay conexión: se cambian
+ * por un mensaje que el usuario entienda. La ruta y la causa quedan en el registro del servidor.
+ */
+function errorDeConexion(error: unknown, peticion: string, baseUrl?: string): unknown {
+  console.error(peticion, error);
+  if (error instanceof Error && error.name === 'TimeoutError') {
+    const segundos = Math.round(GET_TIMEOUT_MS / 1000);
+    return new Error(`No hubo respuesta de ${nombreServicio(baseUrl)} en ${segundos} segundos. Intente de nuevo.`);
+  }
+  if (error instanceof TypeError && error.message === 'fetch failed') {
+    return new Error(`No hay conexión con ${nombreServicio(baseUrl)}. Intente de nuevo en unos minutos; si continúa, avise a soporte.`);
+  }
+  return error;
 }
 
 async function serverRequest<T>(
@@ -278,15 +308,7 @@ async function serverRequest<T>(
     const response = await fetch(url, fetchOptions);
     return handleResponse<T>(response);
   } catch (error) {
-    // AbortSignal.timeout rechaza con TimeoutError: mensaje entendible para el estado de error de la pantalla.
-    if (error instanceof Error && error.name === 'TimeoutError') {
-      const segundos = Math.round(GET_TIMEOUT_MS / 1000);
-      const err = new Error(`El servicio no respondió en ${segundos} s (${method} ${path}).`);
-      console.error(err.message);
-      throw err;
-    }
-    console.error(error);
-    throw error;
+    throw errorDeConexion(error, `${method} ${path}`, opts.baseUrl);
   }
 
 }
@@ -451,6 +473,42 @@ export const perseoFetch = {
 } as const;
 
 /**
+ * Nombre del Content-Disposition. Spring envía `filename="=?UTF-8?Q?…?="` y `filename*=UTF-8''…`: manda la segunda
+ * forma (RFC 6266); la primera solo se usa si es la única.
+ */
+export function nombreArchivo(disposicion: string | null): string {
+  const extendido = /filename\*=(?:UTF-8|ISO-8859-1)?'[^']*'([^;]+)/i.exec(disposicion ?? '')?.[1]?.trim();
+  if (extendido) {
+    try {
+      return decodeURIComponent(extendido);
+    } catch {
+      // Codificación inválida: se intenta con filename=.
+    }
+  }
+  return /filename="?([^";]+)"?/i.exec(disposicion ?? '')?.[1]?.trim() || 'archivo.txt';
+}
+
+/**
+ * Imagen de access_control como `data:` (foto de la persona); null si no hay (404). Se entrega dentro de la página
+ * para no abrir una ruta propia que sirva datos personales.
+ */
+export async function accessControlImagen(path: string): Promise<string | null> {
+  const [authHeaders, fwdHeaders] = await Promise.all([getAuthHeaders(), forwardedHeaders()]);
+  const response = await fetch(buildUrl(rutaAccessControl(path), undefined, env.accessControlBaseUrl), {
+    method: 'GET',
+    headers: { Accept: '*/*', ...authHeaders, ...fwdHeaders },
+    signal: senalConTimeout('GET'),
+    cache: 'no-store',
+  }).catch((error) => {
+    throw errorDeConexion(error, `GET ${path}`, env.accessControlBaseUrl);
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) await handleResponse(response);
+  const tipo = response.headers.get('content-type') ?? 'image/jpeg';
+  return `data:${tipo};base64,${Buffer.from(await response.arrayBuffer()).toString('base64')}`;
+}
+
+/**
  * Descarga un archivo de perseo_java (planos PILA, banco, contables…). Devuelve el nombre del
  * Content-Disposition y el contenido en base64 para entregarlo al navegador sin alterar la codificación.
  */
@@ -460,10 +518,11 @@ export async function perseoArchivo(path: string, params?: Record<string, unknow
     method: 'GET',
     headers: { Accept: '*/*', ...authHeaders, ...fwdHeaders },
     signal: senalConTimeout('GET'),
+  }).catch((error) => {
+    throw errorDeConexion(error, `GET ${path}`, env.perseoBaseUrl);
   });
   if (!response.ok) await handleResponse(response);
-  const disposicion = response.headers.get('content-disposition') ?? '';
-  const nombre = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposicion)?.[1] ?? 'archivo.txt';
+  const nombre = nombreArchivo(response.headers.get('content-disposition'));
   const base64 = Buffer.from(await response.arrayBuffer()).toString('base64');
-  return { nombre: decodeURIComponent(nombre), base64 };
+  return { nombre, base64 };
 }

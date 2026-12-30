@@ -6,6 +6,7 @@ import { ServerApiError } from "@/server/lib/types";
 import { calcularViatico } from "./calculo";
 import { viaticoPerseo } from "./perseo";
 import type { IJerarquiaViatico, IParametroViatico, IResumenViatico, ISolicitudViatico, ISolicitudViaticoForm, IUbicacion, TipoVoBoViatico } from "./types";
+import { hoyColombia } from "@/components/perseo/formato";
 
 /**
  * Solicitudes de viáticos, VoBo de jefe de área, jefe de unidad y nómina, y tarifas por jerarquía.
@@ -126,7 +127,7 @@ export const viaticoRepository = {
     const campo = ({ A: "jefeArea", U: "jefeUnidad", N: "nomina" } as const)[tipo];
     if (dar && tipo === "N" && !s.vobos.jefeArea) throw new ServerApiError({ message: "Falta el VoBo del jefe del área", status: 409 });
     if (dar && s.vobos[campo]) throw new ServerApiError({ message: "Ese VoBo ya fue dado.", status: 409 });
-    const vobos = { ...s.vobos, [campo]: dar ? `demo ${new Date().toISOString().slice(0, 10)}` : null };
+    const vobos = { ...s.vobos, [campo]: dar ? `demo ${hoyColombia()}` : null };
     return reemplazar({ ...s, vobos, estado: vobos.nomina ? "A" : "P" });
   },
   async parametros(): Promise<IParametroViatico[]> {

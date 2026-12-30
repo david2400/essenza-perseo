@@ -218,10 +218,10 @@ export function Interruptor({
 
 /* Notificaciones --------------------------------------------------------------------------------*/
 
-type Nota = { id: number; texto: string; tono: "exito" | "error" };
+type Nota = { id: number; texto: string; tono: "exito" | "aviso" | "error" };
 const EVENTO = "perseo:nota";
 
-/** Muestra una notificación breve. `tono: "error"` para fallos. */
+/** Muestra una notificación breve. `tono: "error"` para fallos; `"aviso"` para lo que hay que leer con calma (dura más). */
 export function notificar(texto: string, tono: Nota["tono"] = "exito") {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent<Omit<Nota, "id">>(EVENTO, { detail: { texto, tono } }));
@@ -236,7 +236,7 @@ export function Notificador() {
       const d = (e as CustomEvent<Omit<Nota, "id">>).detail;
       const id = ++n;
       setNotas((v) => [...v.slice(-2), { ...d, id }]);
-      setTimeout(() => setNotas((v) => v.filter((x) => x.id !== id)), 4000);
+      setTimeout(() => setNotas((v) => v.filter((x) => x.id !== id)), d.tono === "aviso" ? 12000 : 4000);
     };
     window.addEventListener(EVENTO, h);
     return () => window.removeEventListener(EVENTO, h);
@@ -250,6 +250,8 @@ export function Notificador() {
           className='pointer-events-auto flex items-start gap-2.5 rounded-lg border border-border bg-card px-4 py-3 text-sm text-foreground shadow-[var(--shadow-md)] animate-in slide-in-from-bottom-2 fade-in-0'>
           {n.tono === "error" ? (
             <HiOutlineExclamationTriangle className='mt-0.5 h-4 w-4 shrink-0 text-destructive' aria-hidden='true' />
+          ) : n.tono === "aviso" ? (
+            <HiOutlineExclamationTriangle className='mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--warning))]' aria-hidden='true' />
           ) : (
             <HiOutlineCheckCircle className='mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--success))]' aria-hidden='true' />
           )}

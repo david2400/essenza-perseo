@@ -14,7 +14,6 @@ export interface ICatalogos {
   unidades: string[];
   areas: string[];
   cargos: string[];
-  ciudades: string[];
   eps: string[];
   afp: string[];
   cesantias: string[];

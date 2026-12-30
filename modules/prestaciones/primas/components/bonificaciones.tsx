@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineCheck, HiOutlineMagnifyingGlass } from "react-icons/hi2";
-import { Boton, Campo, Casilla, CeldaPie, Entrada, Persona, Selector, Tabla, Tarjeta, cop, fecha, notificar, num, type Columna } from "@/components/perseo";
+import { Boton, Campo, Casilla, CeldaPie, Entrada, Persona, Selector, Tabla, Tarjeta, cop, fecha, notificar, num, type Columna, Indicacion } from "@/components/perseo";
 import { candidatosBonificacionServerAction, grabarBonificacionServerAction } from "@/app/[locale]/(protected)/prestaciones/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { ANIOS } from "@/modules/prestaciones/consultas";
@@ -96,6 +96,11 @@ export function Bonificaciones({ clase }: { clase: "quinquenio" | "extralegal" }
           </Boton>
         </div>
       </div>
+      {filas || ocupado ? null : (
+        <Indicacion titulo='Consulte los funcionarios' className='m-4'>
+          {extralegal ? "Elija el año y el semestre" : "Elija el año"} y pulse Consultar. Después marque a quiénes se les graba el pago.
+        </Indicacion>
+      )}
       {filas ? (
         <Tabla
           columnas={columnas}

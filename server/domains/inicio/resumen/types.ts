@@ -8,7 +8,8 @@ export interface IResumenInicio {
   retirosMes: number;
   contratosPorVencer: number;
   documentosExtranjeros: number;
-  periodo: IPeriodo;
+  /** null si aún no se ha creado ningún periodo. */
+  periodo: IPeriodo | null;
   pendientes: { texto: string; cantidad: number; href: string }[];
   costoMensual: { mes: number; devengado: number }[];
 }

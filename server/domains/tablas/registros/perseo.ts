@@ -1,8 +1,12 @@
 import "server-only";
 
-import { perseoFetch } from "@/server/lib/server-fetch";
+import { revalidateTag } from "next/cache";
+import { parametrosFetch, perseoFetch } from "@/server/lib/server-fetch";
 import { ServerApiError } from "@/server/lib/types";
 import { listaCruda, type Dto } from "@/server/lib/perseo-catalogos";
+import {
+  ETIQUETA_DOCUMENTOS, ETIQUETA_ESTADOS_CIVILES, ETIQUETA_PARENTESCOS, RUTA_DOCUMENTOS, RUTA_ESTADOS_CIVILES, RUTA_PARENTESCOS, RUTA_PROFESIONES,
+} from "@/server/lib/parametros-catalogos";
 import type { Registro, TipoRegistro } from "./types";
 
 /**
@@ -404,6 +408,53 @@ ESPECIALES.dotaciones = {
   },
   async cambiarEstado() {
     throw new ServerApiError({ message: "perseo_java aún no permite inactivar dotaciones.", status: 409 });
+  },
+};
+
+/**
+ * Catálogos de `/api/parametros/citizen/*`. El PUT exige código y nombre: se parte del registro actual, no del que
+ * tenía abierto la pantalla, y se conservan los campos que esta no edita.
+ */
+const deParametros = (ruta: string, conEstado: boolean, etiqueta: string, codigoAutomatico = false): Especial => {
+  const aRegistro = (d: Dto): Registro => ({ id: d.id as number, codigo: txt(d.code), nombre: txt(d.name), ...(conEstado ? { estado: d.active === false ? "I" : "A" } : {}) });
+  const leer = () => parametrosFetch.get<Dto[]>(ruta, { revalidate: 0 });
+  const guardado = (d: Dto): Registro => {
+    revalidateTag(etiqueta);
+    return aRegistro(d);
+  };
+  const actualizar = async (id: unknown, cambios: Dto) => {
+    const actual = { ...(await parametrosFetch.get<Dto>(`${ruta}/${id}`, { revalidate: 0 })) };
+    for (const k of ["id", "deleted", "usr_crea", "usr_mod", "created_at", "updated_at"]) delete actual[k];
+    return guardado(await parametrosFetch.put<Dto>(`${ruta}/${id}`, { ...actual, ...cambios }));
+  };
+  return {
+    list: async () => (await leer()).map(aRegistro).sort((x, y) => txt(x.codigo).localeCompare(txt(y.codigo), "es", { numeric: true })),
+    async guardar(r, nuevo) {
+      const datos: Dto = { name: txt(r.nombre).trim(), ...(codigoAutomatico ? {} : { code: txt(r.codigo).trim() }) };
+      if (!nuevo) return actualizar(r.id, datos);
+      if (codigoAutomatico) datos.code = String((await leer()).reduce((m, d) => Math.max(m, Number(d.code) || 0), 0) + 1);
+      return guardado(await parametrosFetch.post<Dto>(ruta, conEstado ? { ...datos, active: true } : datos));
+    },
+    async cambiarEstado(id, estado) {
+      if (!conEstado) throw new ServerApiError({ message: "Este catálogo no maneja estado en parametros.", status: 409 });
+      await actualizar(id, { active: estado === "A" });
+    },
+  };
+};
+/** Como en el PHP (TipoParentesco), el código del parentesco es consecutivo y no se edita. */
+ESPECIALES.parentescos = deParametros(RUTA_PARENTESCOS, true, ETIQUETA_PARENTESCOS, true);
+ESPECIALES["estado-civil"] = deParametros(RUTA_ESTADOS_CIVILES, true, ETIQUETA_ESTADOS_CIVILES);
+/** parametros no guarda estado en los tipos de documento: solo los borra, y no permite recuperarlos. */
+ESPECIALES.documentos = deParametros(RUTA_DOCUMENTOS, false, ETIQUETA_DOCUMENTOS);
+/** Tabla base CUOC: parametros solo permite consultarla y cargarla en bloque. */
+const PROFESIONES_CONSULTA = "Las profesiones son el catálogo CUOC de parametros y solo se consultan.";
+ESPECIALES.profesiones = {
+  list: async () => (await parametrosFetch.get<Dto[]>(RUTA_PROFESIONES, { revalidate: 300 })).map((d) => ({ id: txt(d.code), codigo: txt(d.code), nombre: txt(d.description), estado: d.active === false ? "I" : "A" })),
+  async guardar() {
+    throw new ServerApiError({ message: PROFESIONES_CONSULTA, status: 409 });
+  },
+  async cambiarEstado() {
+    throw new ServerApiError({ message: PROFESIONES_CONSULTA, status: 409 });
   },
 };
 

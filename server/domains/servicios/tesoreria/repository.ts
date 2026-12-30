@@ -6,6 +6,7 @@ import { ServerApiError } from "@/server/lib/types";
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { pagoTesoreriaPerseo } from "./perseo";
 import type { IPagoTesoreria, IPagoTesoreriaForm } from "./types";
+import { hoyColombia } from "@/components/perseo/formato";
 
 const pagos = [...PAGOS_TESORERIA];
 
@@ -22,7 +23,7 @@ export const pagoTesoreriaRepository = {
     if (f.valorTesoreria <= 0) throw new ServerApiError({ message: "El valor de tesorería debe ser mayor que cero.", status: 400 });
     const previo = f.id ? pagos.find((p) => p.id === f.id) : undefined;
     const p: IPagoTesoreria = {
-      ...(previo ?? { id: Math.max(...pagos.map((x) => x.id)) + 1, estado: "A", usrCrea: "usuario.actual", fecCrea: new Date().toISOString().slice(0, 10) }),
+      ...(previo ?? { id: Math.max(...pagos.map((x) => x.id)) + 1, estado: "A", usrCrea: "usuario.actual", fecCrea: hoyColombia() }),
       ...f,
       id: previo?.id ?? Math.max(...pagos.map((x) => x.id)) + 1,
       cedula: e.cedula,

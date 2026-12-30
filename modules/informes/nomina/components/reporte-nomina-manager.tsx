@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineMagnifyingGlass } from "react-icons/hi2";
-import { Aviso, Boton, Campo, CeldaPie, Entrada, GrillaKpi, Kpi, MESES, Pagina, PanelLateral, PestanaContenido, Pestanas, Selector, SeleccionMultiple, Tabla, TablaReporte, Tarjeta, cop, num, type Columna } from "@/components/perseo";
+import { Aviso, Boton, Campo, CeldaPie, Entrada, GrillaKpi, Kpi, MESES, Pagina, PanelLateral, PestanaContenido, Pestanas, Selector, SeleccionMultiple, Tabla, TablaReporte, Tarjeta, cop, num, type Columna, Indicacion } from "@/components/perseo";
 import {
   contratosActivosServerAction,
   nominaContableServerAction,
@@ -158,6 +158,11 @@ function NominaAreas({ unidades }: { unidades: Op[] }) {
           </Boton>
         </div>
       </Tarjeta>
+      {reporte || ocupado ? null : (
+        <Indicacion titulo='Consulte el informe'>
+          Elija el año, el mes y los filtros que necesite y pulse Buscar.
+        </Indicacion>
+      )}
       {reporte ? (
         <>
           {reporte.fuente ? <Aviso tono='info'>Datos tomados de {TEXTO_FUENTE[reporte.fuente]}.</Aviso> : null}
@@ -223,6 +228,11 @@ function NominaContable({ unidades }: { unidades: Op[] }) {
           </Boton>
         </div>
       </Tarjeta>
+      {tabla || ocupado ? null : (
+        <Indicacion titulo='Consulte el informe'>
+          Elija el año, el mes y los filtros que necesite y pulse Buscar.
+        </Indicacion>
+      )}
       {tabla ? <TablaReporte tabla={tabla} exportar={`nomina-contable-${anio}-${mes}`} /> : null}
     </div>
   );
@@ -274,6 +284,11 @@ function ResumenAnual({ unidades, empleados }: { unidades: Op[]; empleados: { id
           </Boton>
         </div>
       </Tarjeta>
+      {tabla || ocupado ? null : (
+        <Indicacion titulo='Consulte el resumen'>
+          Elija las fechas y los filtros que necesite y pulse Buscar.
+        </Indicacion>
+      )}
       {tabla ? (
         <>
           {total ? <Kpi etiqueta='Total del periodo' valor={cop(total)} /> : null}

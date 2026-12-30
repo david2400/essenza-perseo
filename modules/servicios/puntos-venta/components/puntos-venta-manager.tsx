@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineArrowPath, HiOutlineBuildingStorefront, HiOutlinePencilSquare, HiOutlinePlus, HiOutlineXMark } from "react-icons/hi2";
-import { Boton, BotonIcono, Campo, CeldaPie, Confirmar, Entrada, Formulario, GrillaKpi, Kpi, PanelLateral, Pagina, Pill, Tabla, Tarjeta, cop, fecha, notificar, num, usePanel, type Columna } from "@/components/perseo";
+import { Aviso, Boton, BotonIcono, Campo, CeldaPie, Confirmar, Entrada, Formulario, GrillaKpi, Kpi, PanelLateral, Pagina, Pill, Tabla, Tarjeta, cop, fecha, notificar, num, usePanel, type Columna } from "@/components/perseo";
 import {
   creditosPuntosVentaServerAction,
   estadoPuntoVentaServerAction,
@@ -92,6 +92,7 @@ export function PuntosVentaManager({ demo = true, puntos: p0, creditos: c0, rang
         <Kpi etiqueta='Valor sin registrar' valor={cop(creditos.reduce((s, c) => s + c.valor, 0))} />
       </GrillaKpi>
 
+      {demo ? null : <Aviso tono='info'>Por ahora los puntos de venta solo se pueden crear y consultar: el servidor aún no permite editarlos ni inactivarlos.</Aviso>}
       <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
         {puntos.map((p) => (
           <article key={p.id} className='rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-xs)]'>
@@ -122,14 +123,16 @@ export function PuntosVentaManager({ demo = true, puntos: p0, creditos: c0, rang
                 <dd className='tabular-nums text-foreground'>{cop(p.vlrCreditos)}</dd>
               </div>
             </dl>
-            <footer className='mt-4 flex justify-end gap-1 border-t border-border pt-3'>
-              <Boton tamano='sm' variante='fantasma' onClick={() => void alternar(p)}>
-                {p.estado === "A" ? "Inactivar" : "Activar"}
-              </Boton>
-              <Boton tamano='sm' icono={HiOutlinePencilSquare} onClick={() => { setF({ id: p.id, nombre: p.nombre, caja: p.caja, ip: p.ip, usuario: p.usuario, clave: "" }); panel.abrir(p); }}>
-                Editar
-              </Boton>
-            </footer>
+            {demo ? (
+              <footer className='mt-4 flex justify-end gap-1 border-t border-border pt-3'>
+                <Boton tamano='sm' variante='fantasma' onClick={() => void alternar(p)}>
+                  {p.estado === "A" ? "Inactivar" : "Activar"}
+                </Boton>
+                <Boton tamano='sm' icono={HiOutlinePencilSquare} onClick={() => { setF({ id: p.id, nombre: p.nombre, caja: p.caja, ip: p.ip, usuario: p.usuario, clave: "" }); panel.abrir(p); }}>
+                  Editar
+                </Boton>
+              </footer>
+            ) : null}
           </article>
         ))}
       </div>

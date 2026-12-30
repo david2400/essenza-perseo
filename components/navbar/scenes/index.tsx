@@ -102,7 +102,7 @@ function ProfileMenu({ usuario, contextos, contextoId }: CuentaProps) {
 }
 
 /**
- * Barra superior: botón de menú (móvil), migas de pan y cuenta. La navegación
+ * Barra superior: botón de menú (móvil), migas de pan (en celular se ocultan), buscador y cuenta. La navegación
  * principal vive en la barra lateral (`Sidebar`); en pantallas pequeñas se abre
  * como cajón con el mismo contenido.
  */
@@ -111,12 +111,6 @@ export function Nav(cuenta: CuentaProps) {
 
   return (
     <header className='sticky top-0 z-30 w-full border-b border-border bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70'>
-      <a
-        href='#main-content'
-        className='sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground'>
-        Saltar al contenido
-      </a>
-
       <div className='flex h-14 w-full items-center gap-3 px-4 sm:px-6 lg:px-8'>
         <Buttons
           variant='ghost'
@@ -135,8 +129,7 @@ export function Nav(cuenta: CuentaProps) {
         <div className='hidden min-w-0 flex-1 sm:block'>
           <Breadcrumbs />
         </div>
-        <div className='flex-1 sm:hidden' />
-        <Buscador className='hidden md:block md:w-72 lg:w-80' />
+        <Buscador className='min-w-0 flex-1 sm:w-56 sm:flex-none md:w-72 lg:w-80' />
 
         <ProfileMenu {...cuenta} />
       </div>

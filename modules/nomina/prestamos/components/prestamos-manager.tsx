@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import { HiOutlineCheck, HiOutlineListBullet, HiOutlinePlus, HiOutlineXCircle } from "react-icons/hi2";
-import { AreaTexto, Aviso, Boton, BotonIcono, Campo, Entrada, GrillaKpi, Kpi, Pagina, PanelLateral, Pill, Selector, Tabla, Tarjeta, cop, fecha, notificar, type Columna, type Tono } from "@/components/perseo";
+import { AreaTexto, Aviso, Boton, BotonIcono, Campo, Entrada, GrillaKpi, Kpi, Pagina, PanelLateral, Pill, Selector, Tabla, Tarjeta, cop, fecha, notificar, type Columna, type Tono, Indicacion } from "@/components/perseo";
 import { abrirPrestamoServerAction, cancelarPrestamoServerAction, movimientosPrestamoServerAction, prestamosEmpleadoServerAction } from "@/app/[locale]/(protected)/nomina/prestamos/actions";
 import { BuscadorEmpleado } from "@/modules/shared/components/buscador-empleado";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IConceptoPrestamo, IContratoPrestamo, IEmpleadoPrestamo, IMovimientoPrestamo, IPrestamo } from "../models/prestamo.interface";
+import { hoyColombia } from "@/components/perseo/formato";
 
 const ESTADO: Record<string, { texto: string; tono: Tono }> = {
   ACTIVO: { texto: "Activo", tono: "advertencia" },
@@ -16,7 +17,7 @@ const ESTADO: Record<string, { texto: string; tono: Tono }> = {
 const MOVIMIENTO: Record<string, string> = { APERTURA: "Apertura", CUOTA_APLICADA: "Cuota aplicada", SALDADO: "Saldado", ANULADO: "Anulado" };
 const estado = (e: string) => ESTADO[e] ?? { texto: e, tono: "neutro" as Tono };
 const activo = (p: IPrestamo) => p.estado === "ACTIVO";
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = hoyColombia;
 
 /** Préstamos de nómina por contrato: saldo, cuota que se descuenta al liquidar y movimientos. */
 export function PrestamosManager({ demo = true, conceptos, empleados }: { demo?: boolean; conceptos: IConceptoPrestamo[]; empleados: IEmpleadoPrestamo[] }) {
@@ -93,6 +94,11 @@ export function PrestamosManager({ demo = true, conceptos, empleados }: { demo?:
           <BuscadorEmpleado id='pr-emp' empleados={empleados} alElegir={elegir} />
         </div>
       </Tarjeta>
+      {empleado ? null : (
+        <Indicacion titulo='Seleccione un funcionario'>
+          Busque por cédula o nombre para ver sus préstamos y registrar uno nuevo.
+        </Indicacion>
+      )}
       {empleado && datos ? (
         <>
           <GrillaKpi columnas={3}>

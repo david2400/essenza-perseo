@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineCog6Tooth, HiOutlineLockClosed, HiOutlineMagnifyingGlass } from "react-icons/hi2";
-import { Aviso, Boton, Campo, Confirmar, Entrada, GrillaKpi, Kpi, Pagina, PanelLateral, Pill, TablaReporte, Tarjeta, cop, notificar, num } from "@/components/perseo";
+import { Aviso, Boton, Campo, Confirmar, Entrada, GrillaKpi, Kpi, Pagina, PanelLateral, Pill, TablaReporte, Tarjeta, cop, notificar, num, Indicacion } from "@/components/perseo";
 import {
   cerrarEstadisticaServerAction,
   detalleEstadisticaServerAction,
@@ -116,6 +116,11 @@ export function EstadisticaFuncionariosManager({ demo = true }: { demo?: boolean
         </div>
       </Tarjeta>
 
+      {tabla || ocupado ? null : (
+        <Indicacion titulo='Consulte la estadística' className='mt-4'>
+          Indique la fecha inicial y la final. Buscar muestra la estadística ya generada y Generar la crea.
+        </Indicacion>
+      )}
       {tabla ? (
         <div className='mt-4 space-y-4'>
           {tabla.filas.length ? (

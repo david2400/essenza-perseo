@@ -4,8 +4,8 @@ import * as React from "react";
 import { HiOutlineNoSymbol, HiOutlinePencilSquare, HiOutlinePlus, HiOutlineArrowPath, HiCheck, HiMinus } from "react-icons/hi2";
 import { cop, num } from "./formato";
 import { Tabla, type Columna } from "./tabla";
-import { Boton, BotonIcono, Campo, Entrada, Selector, AreaTexto, Estado, Formulario, type Opcion } from "./ui";
-import { Interruptor, PanelLateral, notificar, usePanel } from "./interactivos";
+import { Aviso, Boton, BotonIcono, Campo, Entrada, Selector, AreaTexto, Estado, Formulario, type Opcion } from "./ui";
+import { Confirmar, Interruptor, PanelLateral, notificar, usePanel } from "./interactivos";
 
 export type Registro = Record<string, string | number | boolean | null | undefined>;
 
@@ -19,7 +19,13 @@ export interface CampoCatalogo {
   /** Ocupa toda la fila del formulario. */
   completo?: boolean;
   soloLectura?: boolean;
+  /** Control propio en lugar del que corresponde a `tipo` (por ejemplo, un buscador de empleados). */
+  control?: (p: { id: string; valor: Registro[string]; alCambiar: (v: Registro[string]) => void; invalido?: boolean }) => React.ReactNode;
+  /** Mensaje de error del valor, o `undefined` si es válido. */
+  validar?: (v: Registro[string]) => string | undefined;
 }
+
+export type AccionCatalogo = "crear" | "editar" | "inactivar" | "activar";
 
 export interface CatalogoProps {
   /** Nombre singular para títulos: "EPS", "tipo de contrato"… */
@@ -35,6 +41,9 @@ export interface CatalogoProps {
   porPagina?: number;
   exportar?: string;
   barra?: React.ReactNode;
+  /** Acciones que el servidor aún no admite: no se ofrecen, y `nota` explica por qué. */
+  sin?: AccionCatalogo[];
+  nota?: string;
   /** Columnas del formulario del panel. */
   columnasForm?: 1 | 2;
   /**
@@ -45,6 +54,15 @@ export interface CatalogoProps {
   /** Persiste el cambio de estado A/I. `false` revierte. */
   alCambiarEstado?: (r: Registro, estado: "A" | "I") => Promise<boolean> | void;
 }
+
+const normalizar = (v: string) => v.trim().replace(/\s+/g, " ").toLocaleLowerCase("es-CO");
+/** "la unidad" → "Nueva unidad"; "el cargo" → "Nuevo cargo". "El área" es femenino. */
+const tituloNuevo = (singular: string) => {
+  const [articulo = "", ...resto] = singular.split(" ");
+  const nombre = resto.join(" ");
+  return `${articulo === "la" || nombre.startsWith("área") ? "Nueva" : "Nuevo"} ${nombre}`;
+};
+const nombreDe = (r: Registro | null) => String(r?.nombre ?? r?.descripcion ?? "");
 
 /**
  * CRUD genérico de catálogo: tabla + panel lateral de creación/edición + activar/inactivar.
@@ -61,6 +79,8 @@ export function Catalogo({
   porPagina = 10,
   exportar,
   barra,
+  sin = [],
+  nota,
   columnasForm = 1,
   alGuardar,
   alCambiarEstado,
@@ -79,15 +99,26 @@ export function Catalogo({
   };
 
   const [guardando, setGuardando] = React.useState(false);
+  const [avisoRepetido, setAvisoRepetido] = React.useState(false);
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
     const err: Record<string, string> = {};
     campos.forEach((c) => {
       if (c.requerido && (borrador[c.id] === undefined || borrador[c.id] === "")) err[c.id] = "Campo obligatorio.";
+      const invalido = c.validar?.(borrador[c.id]);
+      if (invalido) err[c.id] = invalido;
     });
     setErrores(err);
     if (Object.keys(err).length) return;
+    // El PHP permite nombres repetidos: se avisa, no se impide.
+    const nombre = normalizar(nombreDe(borrador));
+    const repetido = nombre !== "" && nombre !== normalizar(nombreDe(panel.registro)) && filas.some((f) => f[idCampo] !== panel.registro?.[idCampo] && normalizar(nombreDe(f)) === nombre);
+    if (repetido) setAvisoRepetido(true);
+    else await grabar();
+  };
+
+  const grabar = async () => {
     const nuevo = !panel.registro;
     const original = panel.registro;
     let guardado: Registro = borrador;
@@ -110,6 +141,8 @@ export function Catalogo({
     panel.alCambiar(false);
   };
 
+  const [porInactivar, setPorInactivar] = React.useState<Registro | null>(null);
+
   const alternar = async (r: Registro) => {
     const activo = r[estadoCampo] === "A";
     const p = alCambiarEstado?.(r, activo ? "I" : "A");
@@ -118,35 +151,38 @@ export function Catalogo({
     if (!p) notificar(activo ? `Se inactivó ${singular}.` : `Se activó ${singular}.`);
   };
 
+  const puede = (a: AccionCatalogo) => !sin.includes(a);
+  const conAcciones = puede("editar") || (tieneEstado && (puede("inactivar") || puede("activar")));
+
   const cols: Columna<Registro>[] = [
     ...columnas,
     ...(tieneEstado && !columnas.some((c) => c.id === estadoCampo)
       ? [{ id: estadoCampo, titulo: "Estado", valor: (r: Registro) => String(r[estadoCampo] ?? ""), celda: (r: Registro) => <Estado valor={String(r[estadoCampo] ?? "")} /> }]
       : []),
-    {
+    ...(conAcciones ? [{
       id: "_acciones",
       titulo: <span className='sr-only'>Acciones</span>,
-      alinear: "der",
+      alinear: "der" as const,
       ordenable: false,
-      celda: (r) => (
+      celda: (r: Registro) => (
         <span className='inline-flex gap-0.5'>
-          <BotonIcono icono={HiOutlinePencilSquare} etiqueta='Editar' onClick={() => abrir(r)} />
-          {tieneEstado ? (
-            r[estadoCampo] === "A" ? (
-              <BotonIcono icono={HiOutlineNoSymbol} etiqueta='Inactivar' tono='peligro' onClick={() => alternar(r)} />
-            ) : (
-              <BotonIcono icono={HiOutlineArrowPath} etiqueta='Activar' onClick={() => alternar(r)} />
-            )
-          ) : null}
+          {puede("editar") ? <BotonIcono icono={HiOutlinePencilSquare} etiqueta='Editar' onClick={() => abrir(r)} /> : null}
+          {tieneEstado && r[estadoCampo] === "A" && puede("inactivar") ? <BotonIcono icono={HiOutlineNoSymbol} etiqueta='Inactivar' tono='peligro' onClick={() => setPorInactivar(r)} /> : null}
+          {tieneEstado && r[estadoCampo] !== "A" && puede("activar") ? <BotonIcono icono={HiOutlineArrowPath} etiqueta='Activar' onClick={() => alternar(r)} /> : null}
         </span>
       ),
-    },
+    }] : []),
   ];
 
   const set = (id: string, v: Registro[string]) => setBorrador((b) => ({ ...b, [id]: v }));
 
   return (
     <>
+      {nota ? (
+        <Aviso tono='info' className='mb-3'>
+          {nota}
+        </Aviso>
+      ) : null}
       <Tabla
         columnas={cols}
         filas={filas}
@@ -154,20 +190,23 @@ export function Catalogo({
         buscar={buscar}
         porPagina={porPagina}
         exportar={exportar}
+        recordar={exportar ?? singular}
         barra={
           <>
             {barra}
             <span className='flex-1' />
-            <Boton variante='primario' icono={HiOutlinePlus} onClick={() => abrir(null)}>
-              Nuevo
-            </Boton>
+            {puede("crear") ? (
+              <Boton variante='primario' icono={HiOutlinePlus} onClick={() => abrir(null)}>
+                Nuevo
+              </Boton>
+            ) : null}
           </>
         }
       />
       <PanelLateral
         abierto={panel.abierto}
         alCambiar={panel.alCambiar}
-        titulo={panel.registro ? `Editar ${singular}` : `Nuevo ${singular}`}
+        titulo={panel.registro ? `Editar ${singular}` : tituloNuevo(singular)}
         ancho={columnasForm === 2 ? "lg" : "md"}
         pie={
           <>
@@ -184,7 +223,8 @@ export function Catalogo({
               const id = `cat-${c.id}`;
               const comun = { id, "aria-invalid": errores[c.id] ? true : undefined, disabled: c.soloLectura };
               let control: React.ReactNode;
-              switch (c.tipo) {
+              if (c.control) control = c.control({ id, valor: v, alCambiar: (x) => set(c.id, x), invalido: !!errores[c.id] });
+              else switch (c.tipo) {
                 case "select":
                   control = <Selector {...comun} opciones={c.opciones ?? []} vacio='Seleccione…' value={String(v ?? "")} onChange={(e) => set(c.id, e.target.value)} />;
                   break;
@@ -223,6 +263,23 @@ export function Catalogo({
           </Formulario>
         </form>
       </PanelLateral>
+      <Confirmar
+        abierto={porInactivar !== null}
+        alCambiar={(v) => !v && setPorInactivar(null)}
+        titulo={`Inactivar ${singular}`}
+        mensaje={`${nombreDe(porInactivar) ? `«${nombreDe(porInactivar)}» ` : "El registro "}dejará de aparecer en los formularios. Los datos ya guardados no cambian y se puede volver a activar.`}
+        textoAccion='Inactivar'
+        variante='peligro'
+        alConfirmar={() => porInactivar && void alternar(porInactivar)}
+      />
+      <Confirmar
+        abierto={avisoRepetido}
+        alCambiar={setAvisoRepetido}
+        titulo='Nombre repetido'
+        mensaje={`Ya existe un registro llamado «${nombreDe(borrador)}». Si lo guarda, quedarán dos con el mismo nombre en los formularios.`}
+        textoAccion='Guardar de todos modos'
+        alConfirmar={() => void grabar()}
+      />
     </>
   );
 }

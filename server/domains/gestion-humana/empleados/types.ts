@@ -43,10 +43,76 @@ export interface IEmpleado {
    * subtipo PILA, tipo de cuenta…). Solo se llena al consultar un empleado de perseo_java.
    */
   formulario?: Record<string, string>;
+  /** Interruptores del formulario; se cargan aparte para que editar no los apague. */
+  casillas?: { horaExtra: boolean; recargos: boolean; quinquenio: boolean };
 }
 
 export type EstadoEmpleado = IEmpleado["estado"];
 export type TipoEmpleado = IEmpleado["tipoEmpleado"];
+
+/** Campos de los formularios de familia. Todo texto; vacío = sin diligenciar. */
+export interface IDatosPersona {
+  tipoDocumento: string;
+  documento: string;
+  nombre1: string;
+  nombre2: string;
+  apellido1: string;
+  apellido2: string;
+  sexo: string;
+  fechaNacimiento: string;
+  ocupacion: string;
+}
+export interface IPersonaACargoForm extends IDatosPersona {
+  /** Código del catálogo de parentescos de parametros. */
+  parentesco: string;
+}
+export interface IConyugeForm extends IDatosPersona {
+  salario: string;
+  empresa: string;
+  cargo: string;
+  celular: string;
+  telefonoEmpresa: string;
+}
+export interface IEstudioForm {
+  tipo: string;
+  titulo: string;
+  institucion: string;
+  tipoPeriodo: string;
+  periodos: string;
+  /** "S" o "N" como en el PHP; vacío = sin elegir. */
+  finalizado: string;
+  anio: string;
+  /** Códigos DANE. */
+  departamento: string;
+  ciudad: string;
+  soporte: string;
+}
+/** Profesión CUOC de parametros. `nombre` vacío = el catálogo no la reconoce o no respondió. */
+export interface IProfesion {
+  codigo: string;
+  nombre: string;
+}
+export interface IOpcion {
+  valor: string;
+  texto: string;
+  activo: boolean;
+}
+/** Listas de parametros para la identificación y los datos personales (ver ./identidad). */
+export interface IListasIdentidad {
+  estadosCiviles: IOpcion[];
+  tiposDocumento: IOpcion[];
+}
+/** Listas de los formularios de familia y estudios (incluyen inactivos, para mostrar lo ya guardado). */
+export interface IOpcionesHojaVida {
+  parentescos: IOpcion[];
+  tiposEstudio: IOpcion[];
+  tiposPeriodo: IOpcion[];
+  tiposDocumento: IOpcion[];
+}
+/** `aviso`: se guardó, pero hay algo que la persona debe saber. */
+export interface IResultadoFamilia {
+  aviso?: string;
+}
 
 export interface IPersonaACargo {
   id: number;
@@ -58,6 +124,8 @@ export interface IPersonaACargo {
   parentesco: string;
   dependiente: boolean;
   estado: string;
+  /** Solo en las personas a cargo (el cónyuge se edita en su tarjeta). */
+  formulario?: IPersonaACargoForm;
 }
 export interface IEstudio {
   id: number;
@@ -68,6 +136,11 @@ export interface IEstudio {
   finalizado: boolean;
   anio: number | null;
   ciudad: string;
+  tipoPeriodo?: string;
+  soporte?: string;
+  /** Lo reportó el empleado y falta aprobarlo en Actualización de datos. */
+  pendiente?: boolean;
+  formulario?: IEstudioForm;
 }
 export interface IHabito {
   id: number;
@@ -85,15 +158,64 @@ export interface ITalla {
   talla: string;
 }
 
+export interface IContactoEmergencia {
+  nombre: string;
+  telefono: string;
+  parentesco: string;
+}
+export interface IConyuge {
+  id: number;
+  formulario?: IConyugeForm;
+  identificacion: string;
+  nombre: string;
+  fechaNacimiento: string;
+  sexo: string;
+  ocupacion: string;
+  empresa: string;
+  cargo: string;
+  salario: number | null;
+}
+/** Datos personales y de pago de la hoja de vida. Vacío = sin registrar; nunca se rellena con valores supuestos. */
+export interface IDetalleHojaVida {
+  fechaExpedicion: string;
+  ciudadExpedicion: string;
+  vencimiento: string;
+  ciudadNacimiento: string;
+  rh: string;
+  libretaMilitar: string;
+  cabezaFamilia: string;
+  ocupacionPareja: string;
+  direccion: string;
+  barrio: string;
+  ciudad: string;
+  estrato: string;
+  sector: string;
+  vivienda: string;
+  carro: string;
+  moto: string;
+  subtipoCotizante: string;
+  tipoCuenta: string;
+  claseRiesgo: string;
+  contactos: IContactoEmergencia[];
+  conyuge: IConyuge | null;
+}
+
 /** Hoja de vida completa (lectura BFF de varias tablas del PHP). */
 export interface IHojaVida {
   empleado: IEmpleado;
+  detalle: IDetalleHojaVida;
   personasACargo: IPersonaACargo[];
   estudios: IEstudio[];
-  profesiones: string[];
+  profesiones: IProfesion[];
   habitos: IHabito[];
   antecedentes: IAntecedente[];
   tallas: ITalla[];
+}
+
+/** Foto de la persona. `disponible: false` = no se pudo consultar (distinto de no tener foto). */
+export interface IFotoEmpleado {
+  src: string | null;
+  disponible: boolean;
 }
 
 /** Datos del formulario de creación/edición (wizard). */
@@ -106,3 +228,6 @@ export interface IFiltroEmpleados {
   centro?: string;
   tipo?: string;
 }
+
+/** Empleado tal como lo muestra el buscador de la barra superior. */
+export type IEmpleadoEncontrado = Pick<IEmpleado, "id" | "cedula" | "nombre" | "estado">;

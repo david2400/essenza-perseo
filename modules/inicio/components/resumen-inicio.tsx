@@ -20,18 +20,33 @@ export function ResumenInicio({ resumen: r }: { resumen: IResumenInicio }) {
       </div>
       <div className='grid gap-4 lg:grid-cols-[1fr_22rem]'>
         <div className='flex min-w-0 flex-col gap-4'>
-          <Tarjeta
-            titulo={`Periodo de nómina actual: ${MESES[r.periodo.mes - 1]} ${r.periodo.anio} · Quincena ${r.periodo.quincena}`}
-            descripcion={`${fecha(r.periodo.fechaInicio)} – ${fecha(r.periodo.fechaFin)} · ${r.periodo.empleados} empleados · neto ${cop(r.periodo.neto)}`}
-            acciones={
-              <Link href='/nomina/periodos' className='text-sm font-medium text-primary hover:underline'>
-                Ver periodos
-              </Link>
-            }>
-            <Pasos pasos={FLUJO_PERIODO} actual={Math.max(0, FLUJO_PERIODO.indexOf(r.periodo.estado))} />
-          </Tarjeta>
+          {r.periodo ? (
+            <Tarjeta
+              titulo={`Periodo de nómina actual: ${MESES[r.periodo.mes - 1]} ${r.periodo.anio} · Quincena ${r.periodo.quincena}`}
+              descripcion={`${fecha(r.periodo.fechaInicio)} – ${fecha(r.periodo.fechaFin)} · ${r.periodo.empleados} empleados · neto ${cop(r.periodo.neto)}`}
+              acciones={
+                <Link href='/nomina/periodos' className='inline-flex min-h-6 items-center text-sm font-medium text-primary hover:underline'>
+                  Ver periodos
+                </Link>
+              }>
+              <Pasos pasos={FLUJO_PERIODO} actual={Math.max(0, FLUJO_PERIODO.indexOf(r.periodo.estado))} />
+            </Tarjeta>
+          ) : (
+            <Tarjeta titulo='Periodo de nómina actual'>
+              <p className='text-sm text-muted-foreground'>
+                Aún no hay periodos de nómina.{" "}
+                <Link href='/nomina/periodos' className='font-medium text-primary hover:underline'>
+                  Crear el primero
+                </Link>
+              </p>
+            </Tarjeta>
+          )}
           <Tarjeta titulo='Costo de nómina últimos 6 meses'>
-            <Barras titulo='Costo de nómina por mes' etiquetas={ultimos.map((c) => MESES[c.mes - 1]!.slice(0, 3))} series={[{ nombre: "Devengado", valores: ultimos.map((c) => c.devengado) }]} formato={(v) => cop(v)} />
+            {ultimos.some((c) => c.devengado > 0) ? (
+              <Barras titulo='Costo de nómina por mes' etiquetas={ultimos.map((c) => MESES[c.mes - 1]!.slice(0, 3))} series={[{ nombre: "Devengado", valores: ultimos.map((c) => c.devengado) }]} formato={(v) => cop(v)} />
+            ) : (
+              <p className='text-sm text-muted-foreground'>No hay nómina asentada en los últimos 6 meses.</p>
+            )}
           </Tarjeta>
         </div>
         <Tarjeta titulo='Pendientes' sinPadding className='lg:self-start'>

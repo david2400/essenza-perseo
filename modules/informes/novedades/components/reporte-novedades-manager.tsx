@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineMagnifyingGlass } from "react-icons/hi2";
-import { Boton, Campo, MESES, Pagina, PestanaContenido, Pestanas, Selector, SeleccionMultiple, TablaReporte, TablasReporte, Tarjeta } from "@/components/perseo";
+import { Boton, Campo, MESES, Pagina, PestanaContenido, Pestanas, Selector, SeleccionMultiple, TablaReporte, TablasReporte, Tarjeta, Indicacion } from "@/components/perseo";
 import { listadoNovedadesServerAction, novedadesPagadasServerAction, quinqueniosServerAction } from "@/app/[locale]/(protected)/informes/actions";
 import { BuscadorEmpleado, type IEmpleadoBusqueda } from "@/modules/shared/components/buscador-empleado";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
@@ -124,6 +124,11 @@ function NovedadesPagadas({ unidades }: { unidades: Op[] }) {
           </Boton>
         </div>
       </Tarjeta>
+      {tablas || ocupado ? null : (
+        <Indicacion titulo='Consulte las novedades'>
+          Elija el año, el mes y los filtros que necesite y pulse Buscar.
+        </Indicacion>
+      )}
       {tablas ? <TablasReporte tablas={tablas} /> : null}
     </div>
   );
@@ -174,6 +179,11 @@ function ListadoNovedades({ unidades, areas, empleados }: { unidades: Op[]; area
           </Boton>
         </div>
       </Tarjeta>
+      {tabla || ocupado ? null : (
+        <Indicacion titulo='Consulte las novedades'>
+          Elija el año, el mes y los filtros que necesite y pulse Buscar.
+        </Indicacion>
+      )}
       {tabla ? <TablaReporte tabla={tabla} exportar={`novedades-${anio}-${mes}`} /> : null}
     </div>
   );
@@ -200,6 +210,11 @@ function Quinquenios() {
           </Boton>
         </div>
       </Tarjeta>
+      {tablas || ocupado ? null : (
+        <Indicacion titulo='Consulte los quinquenios'>
+          Elija el año y el mes y pulse Buscar.
+        </Indicacion>
+      )}
       {tablas ? <TablasReporte tablas={tablas} /> : null}
     </div>
   );

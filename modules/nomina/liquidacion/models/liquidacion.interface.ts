@@ -1,1 +1,1 @@
-export type { ILiquidacion, ILiquidacionItem, ISimulacion, ISimulacionForm } from "@/server/domains/nomina/liquidacion/types";
+export type { ILiquidacion, ILiquidacionItem, IIndemnizacionForm, ISimulacion, ISimulacionForm } from "@/server/domains/nomina/liquidacion/types";

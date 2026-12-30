@@ -4,6 +4,7 @@ import { perseoFetch } from "@/server/lib/server-fetch";
 import { txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { ServerApiError } from "@/server/lib/types";
 import type { IParametroNomina, IParametrosAnio } from "./types";
+import { hoyColombia } from "@/components/perseo/formato";
 
 /**
  * Parámetros de nómina contra `/api/payroll/parameters`. En perseo_java cada parámetro (code) tiene
@@ -30,7 +31,7 @@ function unidad(p: Dto): IParametroNomina["unidad"] {
   return "$";
 }
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = hoyColombia;
 
 async function versiones(): Promise<Dto[][]> {
   const actuales = await perseoFetch.get<Dto[]>("/payroll/parameters");

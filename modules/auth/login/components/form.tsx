@@ -100,7 +100,7 @@ export const Login = ({
       {errorLogin && (
         <div
           role='alert'
-          className='rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive'>
+          className='rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive-text'>
           <p className='font-medium'>No se pudo iniciar sesión</p>
           <p>{errorLogin}</p>
         </div>

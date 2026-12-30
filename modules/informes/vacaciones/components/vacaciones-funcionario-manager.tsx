@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Aviso, Avatar, Campo, Datos, GrillaKpi, Kpi, Pagina, Pill, Tabla, Tarjeta, fecha, num, type Columna } from "@/components/perseo";
+import { Aviso, Avatar, Campo, Datos, GrillaKpi, Kpi, Pagina, Pill, Tabla, Tarjeta, fecha, num, type Columna, Indicacion } from "@/components/perseo";
 import { informeVacacionesFuncionarioServerAction } from "@/app/[locale]/(protected)/prestaciones/vacaciones/actions";
 import { BuscadorEmpleado } from "@/modules/shared/components/buscador-empleado";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
@@ -62,6 +62,11 @@ export function VacacionesFuncionarioManager({ demo = true, empleados, empleadoI
           ) : null}
         </div>
       </Tarjeta>
+      {elegido || cargando ? null : (
+        <Indicacion titulo='Seleccione un funcionario'>
+          Busque por cédula o nombre para ver sus periodos de vacaciones y los días pendientes.
+        </Indicacion>
+      )}
       {cargando ? <Aviso tono='info'>Consultando vacaciones…</Aviso> : null}
       {elegido && informe ? (
         <>

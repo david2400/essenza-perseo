@@ -62,7 +62,12 @@ export function SelectorUbicacion({
         value={ciudad == null ? "" : String(ciudad)}
         disabled={departamento == null}
         onChange={(e) => alCambiar(departamento, num(e.target.value))}
-        opciones={[{ valor: "", texto: "Municipio" }, ...municipios.map((m) => ({ valor: String(m.id), texto: m.nombre }))]}
+        opciones={[
+          { valor: "", texto: "Municipio" },
+          // Mientras carga la lista, o si el código guardado no está en ella, se conserva el valor.
+          ...(ciudad != null && !municipios.some((m) => m.id === ciudad) ? [{ valor: String(ciudad), texto: `Código ${ciudad}` }] : []),
+          ...municipios.map((m) => ({ valor: String(m.id), texto: m.nombre })),
+        ]}
       />
     </div>
   );

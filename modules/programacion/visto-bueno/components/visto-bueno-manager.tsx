@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineArrowPath, HiOutlineCheckBadge, HiOutlineXCircle } from "react-icons/hi2";
-import { Aviso, Boton, Confirmar, Entrada, GrillaKpi, Kpi, MESES, Pagina, Pill, SeleccionMultiple, Selector, Tarjeta, fecha, num } from "@/components/perseo";
+import { Aviso, Boton, Campo, Confirmar, Entrada, GrillaKpi, Kpi, MESES, Pagina, Pill, SeleccionMultiple, Selector, Tarjeta, fecha, num } from "@/components/perseo";
 import { aprobarVoBoServerAction, consultarVoBoServerAction, quitarVoBoServerAction } from "@/app/[locale]/(protected)/programacion/visto-bueno/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { CLASIFICACIONES, type AgruparVoBo, type EstadoVoBo, type IFiltroVoBo, type IGrupoVoBo, type IVoBoMes, type TipoTrabajador } from "../models/programacion.interface";
@@ -115,33 +115,33 @@ export function VistoBuenoManager({
       }>
       <Tarjeta>
         <div className='flex flex-wrap items-end gap-3'>
-          <Filtro etiqueta='Año'>
+          <Campo etiqueta='Año'>
             <Entrada type='number' className='w-24' value={filtro.anio} min={2000} max={2100} onChange={(e) => cambiar("anio", Number(e.target.value))} />
-          </Filtro>
-          <Filtro etiqueta='Mes'>
+          </Campo>
+          <Campo etiqueta='Mes'>
             <Selector className='w-36' value={String(filtro.mes)} onChange={(e) => cambiar("mes", Number(e.target.value))} opciones={MESES.map((m, i) => ({ valor: String(i + 1), texto: m }))} />
-          </Filtro>
-          <Filtro etiqueta='Ver'>
+          </Campo>
+          <Campo etiqueta='Ver'>
             <Selector className='w-40' value={filtro.aprobados ? "1" : "0"} onChange={(e) => cambiar("aprobados", e.target.value === "1")} opciones={[{ valor: "0", texto: "Sin visto bueno" }, { valor: "1", texto: "Con visto bueno" }]} />
-          </Filtro>
-          <Filtro etiqueta='Agrupar por'>
+          </Campo>
+          <Campo etiqueta='Agrupar por'>
             <Selector className='w-52' value={filtro.agrupar} onChange={(e) => cambiar("agrupar", e.target.value as AgruparVoBo)} opciones={AGRUPAR} />
-          </Filtro>
-          <Filtro etiqueta='Estado de los turnos'>
+          </Campo>
+          <Campo etiqueta='Estado de los turnos'>
             <Selector className='w-44' value={filtro.estado} onChange={(e) => cambiar("estado", e.target.value as EstadoVoBo)} opciones={ESTADOS} />
-          </Filtro>
-          <Filtro etiqueta='Tipo de trabajador'>
+          </Campo>
+          <Campo etiqueta='Tipo de trabajador'>
             <Selector className='w-36' value={filtro.tipoTrabajador} onChange={(e) => cambiar("tipoTrabajador", e.target.value as TipoTrabajador)} opciones={TIPOS} />
-          </Filtro>
-          <Filtro etiqueta='Unidad'>
+          </Campo>
+          <Campo etiqueta='Unidad'>
             <Selector className='w-48' value={filtro.unidadId ? String(filtro.unidadId) : ""} vacio='Todas' onChange={(e) => cambiar("unidadId", e.target.value ? Number(e.target.value) : null)} opciones={unidades} />
-          </Filtro>
-          <Filtro etiqueta='Cargos'>
+          </Campo>
+          <Campo etiqueta='Cargos'>
             <SeleccionMultiple id='vobo-cargos' opciones={cargos} valor={filtro.cargos.map(String)} alCambiar={(v) => cambiar("cargos", numeros(v))} vacio='Todos' buscar />
-          </Filtro>
-          <Filtro etiqueta='Áreas'>
+          </Campo>
+          <Campo etiqueta='Áreas'>
             <SeleccionMultiple id='vobo-areas' opciones={areas} valor={filtro.areas.map(String)} alCambiar={(v) => cambiar("areas", numeros(v))} vacio='Todas' buscar />
-          </Filtro>
+          </Campo>
           <Boton variante='primario' icono={HiOutlineArrowPath} disabled={ocupado} onClick={() => consultar()}>
             {ocupado ? "Consultando…" : "Consultar"}
           </Boton>
@@ -246,10 +246,3 @@ export function VistoBuenoManager({
     </Pagina>
   );
 }
-
-const Filtro = ({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) => (
-  <div className='space-y-1 text-xs font-medium text-muted-foreground'>
-    <span className='block'>{etiqueta}</span>
-    {children}
-  </div>
-);

@@ -1,9 +1,9 @@
 import "server-only";
 
 import { perseoFetch } from "@/server/lib/server-fetch";
-import { txt, type Dto } from "@/server/lib/perseo-catalogos";
+import { listaCruda, txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { ServerApiError } from "@/server/lib/types";
-import type { EstadoAspirante, IAspirante, IAspiranteForm } from "./types";
+import type { EstadoAspirante, IAspirante, IAspiranteForm, IExperienciaAspirante } from "./types";
 
 /**
  * Aspirantes contra `/api/payroll/applicants` (HojaVidaAspirante del PHP).
@@ -15,6 +15,29 @@ const unir = (...p: unknown[]) => p.map(txt).filter((x) => x.trim()).join(" ");
 const nulo = (v: string | undefined) => (v ? v : null);
 /** El listado pagina de a 50 por defecto; se piden páginas de 200 hasta completar el total. */
 const TAM = 200;
+
+const ADMIN = "/catalogs/social-security-administrators";
+const siNo = (v: unknown) => (v === true ? "Sí" : v === false ? "No" : "");
+const id = (v: unknown) => (/^\s*\d+\s*$/.test(txt(v)) ? Number(txt(v)) : null);
+
+/** DANE con ceros (63 y 001). Si no cambió, se deja escrito como estaba. */
+const codigoDane = (valor: number, digitos: number, previo: unknown) => (id(previo) === valor ? previo : String(valor).padStart(digitos, "0"));
+
+/** IdEps / IdFondoPension guardan el Id del PHP (legacy_id de la administradora), igual que los datos migrados. */
+async function nombreAdministradora(tipo: "EPS" | "AFP", codigo: unknown): Promise<string> {
+  if (codigo === null || codigo === undefined) return "";
+  const x = (await listaCruda(ADMIN)).find((a) => a.administrator_type === tipo && a.legacy_id === codigo);
+  return txt(x?.name) || `Código ${txt(codigo)}`;
+}
+async function codigoAdministradora(tipo: "EPS" | "AFP", nombre: string, previo: unknown): Promise<unknown> {
+  if (!nombre) return null;
+  if (nombre === `Código ${txt(previo)}`) return previo;
+  const x = (await listaCruda(ADMIN)).find((a) => a.administrator_type === tipo && a.name === nombre);
+  if (x?.legacy_id === null || x?.legacy_id === undefined) {
+    throw new ServerApiError({ message: `${tipo} "${nombre}" no tiene código del sistema anterior; no se puede guardar en el aspirante.`, status: 400 });
+  }
+  return x.legacy_id;
+}
 
 function aAspirante(a: Dto): IAspirante {
   const perfil = (a.profile ?? {}) as Dto;
@@ -40,6 +63,56 @@ function aAspirante(a: Dto): IAspirante {
   };
 }
 
+/** Ficha completa: el listado no trae perfil, salud ni experiencia. */
+async function aFicha(a: Dto): Promise<IAspirante> {
+  const p = (a.profile ?? {}) as Dto;
+  const salud = (a.health ?? {}) as Dto;
+  const [eps, afp] = await Promise.all([nombreAdministradora("EPS", p.eps_id), nombreAdministradora("AFP", p.pension_fund_id)]);
+  return {
+    ...aAspirante(a),
+    departamentoId: id(p.department_code),
+    ciudadId: id(p.city_code),
+    nivelAcademico: txt(p.academic_level),
+    titulacion: txt(p.last_degree),
+    tarjetaProfesional: txt(p.professional_card_number),
+    estudiosActuales: txt(p.current_studies),
+    ofimatica: txt(p.office_tools_level),
+    eps,
+    afp,
+    deporte: siNo(p.practices_sport),
+    autoriza: ["1", "S"].includes(txt(p.data_processing_authorization).trim().toUpperCase()),
+    inhabilidades: txt(p.disqualification_check_note),
+    experiencias: ((a.work_experiences ?? []) as Dto[])
+      .map((x) => ({
+        posicion: Number(x.position),
+        empresa: txt(x.company_name),
+        cargo: txt(x.job_title),
+        ingreso: txt(x.start_date).slice(0, 10),
+        retiro: txt(x.end_date).slice(0, 10),
+        motivo: txt(x.retirement_reason),
+        jefe: txt(x.supervisor_name),
+        telefono: txt(x.supervisor_phone),
+        funciones: txt(x.functions),
+      }))
+      .sort((x, y) => x.posicion - y.posicion),
+    saludVisible: a.health_visible === true,
+    fuma: siNo(salud.smokes),
+    enfermedad: txt(salud.diagnosed_disease),
+  };
+}
+
+const aExperiencia = (x: IExperienciaAspirante) => ({
+  position: x.posicion,
+  company_name: nulo(x.empresa),
+  job_title: nulo(x.cargo),
+  start_date: nulo(x.ingreso),
+  end_date: nulo(x.retiro),
+  functions: nulo(x.funciones),
+  retirement_reason: nulo(x.motivo),
+  supervisor_name: nulo(x.jefe),
+  supervisor_phone: nulo(x.telefono),
+});
+
 export const aspirantePerseo = {
   async list(): Promise<IAspirante[]> {
     const items: Dto[] = [];
@@ -51,7 +124,7 @@ export const aspirantePerseo = {
     return items.map(aAspirante);
   },
   async getById(id: number): Promise<IAspirante> {
-    return aAspirante(await perseoFetch.get<Dto>(`/payroll/applicants/${id}`));
+    return aFicha(await perseoFetch.get<Dto>(`/payroll/applicants/${id}`));
   },
   async aprobadoPorCedula(cedula: string): Promise<IAspirante | null> {
     try {
@@ -76,8 +149,31 @@ export const aspirantePerseo = {
     perfil.process_psychologist = nulo(f.psicologo);
     if (f.direccion !== undefined) perfil.address = nulo(f.direccion);
     if (f.estadoCivil !== undefined) perfil.civil_status = Object.entries(ESTADO_CIVIL).find(([, v]) => v === f.estadoCivil)?.[0] ?? null;
+    if (f.ciudadId !== undefined) {
+      const completa = f.departamentoId != null && f.ciudadId != null;
+      perfil.department_code = completa ? codigoDane(f.departamentoId!, 2, perfil.department_code) : null;
+      perfil.city_code = completa ? codigoDane(f.ciudadId!, 3, perfil.city_code) : null;
+    }
+    if (f.nivelAcademico !== undefined) perfil.academic_level = nulo(f.nivelAcademico);
+    if (f.titulacion !== undefined) perfil.last_degree = nulo(f.titulacion);
+    if (f.tarjetaProfesional !== undefined) perfil.professional_card_number = nulo(f.tarjetaProfesional);
+    if (f.estudiosActuales !== undefined) perfil.current_studies = nulo(f.estudiosActuales);
+    if (f.ofimatica !== undefined) {
+      perfil.office_tools_level = nulo(f.ofimatica);
+      if (f.ofimatica) perfil.handles_office_tools = true;
+    }
+    if (f.eps !== undefined) perfil.eps_id = await codigoAdministradora("EPS", f.eps, perfil.eps_id);
+    if (f.afp !== undefined) perfil.pension_fund_id = await codigoAdministradora("AFP", f.afp, perfil.pension_fund_id);
+    if (f.deporte !== undefined) perfil.practices_sport = f.deporte === "Sí";
+    // AutorizoTratamientoDatos: el PHP guarda 1 o 0.
+    if (f.autoriza !== undefined) perfil.data_processing_authorization = f.autoriza ? "1" : "0";
+    if (f.inhabilidades !== undefined) perfil.disqualification_check_note = nulo(f.inhabilidades);
+    const salud = { ...((previo?.health ?? {}) as Dto) };
+    if (f.fuma !== undefined) salud.smokes = f.fuma === "Sí";
+    if (f.enfermedad !== undefined) salud.diagnosed_disease = nulo(f.enfermedad);
     const cuerpo = {
-      document_type: f.tipoDocumento || "CC",
+      // Vacío en el formulario: el servidor responde que es obligatorio, en vez de guardarlo como cédula.
+      document_type: f.tipoDocumento === undefined ? "CC" : nulo(f.tipoDocumento),
       document_number: f.cedula,
       first_name: f.nombre1 ?? "",
       second_name: nulo(f.nombre2),
@@ -87,12 +183,12 @@ export const aspirantePerseo = {
       birth_date: nulo(f.fechaNacimiento),
       mobile_phone: nulo(f.celular),
       profile: perfil,
-      // Salud y experiencia: se reenvían sin cambios hasta que la pantalla las edite.
-      health: previo?.health ?? null,
-      work_experiences: previo?.work_experiences ?? [],
+      // Lo que la pantalla no muestra (sangre, alcohol, antecedentes familiares…) se reenvía como estaba.
+      health: Object.keys(salud).length ? salud : null,
+      work_experiences: f.experiencias ? f.experiencias.map(aExperiencia) : (previo?.work_experiences ?? []),
     };
     const r = f.id ? await perseoFetch.put<Dto>(`/payroll/applicants/${f.id}`, cuerpo) : await perseoFetch.post<Dto>("/payroll/applicants", cuerpo);
-    return aAspirante(r);
+    return aFicha(r);
   },
   async eliminar(id: number): Promise<void> {
     await perseoFetch.delete(`/payroll/applicants/${id}`);

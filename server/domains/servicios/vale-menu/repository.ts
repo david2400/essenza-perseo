@@ -19,6 +19,7 @@ import type {
   IResultadoCausacionMenu,
   IValeMenu,
 } from "./types";
+import { hoyColombia } from "@/components/perseo/formato";
 
 /**
  * Vale menú: autorización por días, entrega en el restaurante, contabilización y reportes.
@@ -27,7 +28,7 @@ import type {
 const SMLV = 1_750_905;
 const MENU_1 = 6_500;
 const MENU_2 = 9_800;
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = hoyColombia;
 const centrosDemo: ICentroMenu[] = CENTROS.map((c) => ({ codigo: c.codigo, nombre: c.nombre, subcentros: c.subcentros.map((s, i) => ({ codigo: `${c.codigo}${String(i + 1).padStart(3, "0")}`, nombre: s })) }));
 
 let secuencia = 1000;

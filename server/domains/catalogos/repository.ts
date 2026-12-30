@@ -1,6 +1,6 @@
 import "server-only";
 
-import { AFP, AREAS, ARL, BANCOS, CAJAS, CARGOS, CENTROS, CESANTIAS, CIUDADES, EPS, JORNADAS, TIPOS_CONTRATO, UNIDADES } from "@/server/demo/base";
+import { AFP, AREAS, ARL, BANCOS, CAJAS, CARGOS, CENTROS, CESANTIAS, EPS, JORNADAS, TIPOS_CONTRATO, UNIDADES } from "@/server/demo/base";
 import { MOTIVOS_RETIRO } from "@/server/demo/gestion-humana";
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { perseoFetch } from "@/server/lib/server-fetch";
@@ -13,7 +13,6 @@ function demo(): ICatalogos {
     unidades: [...UNIDADES],
     areas: [...AREAS],
     cargos: [...CARGOS],
-    ciudades: [...CIUDADES],
     eps: [...EPS],
     afp: [...AFP],
     cesantias: [...CESANTIAS],
@@ -36,9 +35,8 @@ async function activos(tipo: TipoRegistro): Promise<string[]> {
 
 /**
  * Catálogos para selects y filtros. Con PERSEO_DEMO=true usa datos de ejemplo; si no, lee
- * /api/catalogs/* de perseo_java (solo registros activos). Ciudades vive en el servicio de
- * parámetros y sigue con datos de ejemplo hasta conectarlo. Los planes de cuentas salen de
- * /api/payroll/accounting-plans (solo activos).
+ * /api/catalogs/* de perseo_java (solo registros activos). Los planes de cuentas salen de
+ * /api/payroll/accounting-plans (solo activos). Departamentos y municipios se piden aparte (getDepartamentos).
  */
 export const catalogoRepository = {
   async todos(): Promise<ICatalogos> {
@@ -52,8 +50,7 @@ export const catalogoRepository = {
     return {
       unidades, areas, cargos, eps, afp, cesantias, arl, cajas, bancos, tiposContrato, jornadas, motivosRetiro, centrosTrabajo,
       planesCuenta: planes.map((p) => ({ valor: String(p.code), texto: p.name })),
-      ciudades: [...CIUDADES],
-      centros: centros
+        centros: centros
         .filter((c) => c.estado === "A")
         .map((c) => ({
           codigo: String(c.codigo),

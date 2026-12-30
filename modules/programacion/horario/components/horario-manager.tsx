@@ -20,9 +20,9 @@ const vigente = (t: ITurno) => t.estado !== "C";
 function tono(turnos: ITurno[]) {
   const activos = turnos.filter(vigente);
   if (!activos.length) return "bg-muted text-muted-foreground line-through";
-  if (activos.every((t) => t.voBoFinal)) return "bg-[hsl(var(--success)/0.18)] text-[hsl(var(--success))]";
-  if (activos.every((t) => t.voBo)) return "bg-[hsl(var(--info)/0.15)] text-[hsl(var(--info))]";
-  return "bg-[hsl(var(--warning)/0.18)] text-[hsl(30_80%_32%)]";
+  if (activos.every((t) => t.voBoFinal)) return "bg-[hsl(var(--success)/0.18)] text-success-text";
+  if (activos.every((t) => t.voBo)) return "bg-[hsl(var(--info)/0.15)] text-info-text";
+  return "bg-[hsl(var(--warning)/0.18)] text-warning-text";
 }
 
 /**

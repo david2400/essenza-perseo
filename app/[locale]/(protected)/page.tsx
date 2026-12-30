@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { Suspense } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { ErrorCarga } from "@/modules/shared";
 import { MenuInicio } from "@/modules/inicio/components/menu-inicio";
 import { ResumenInicio } from "@/modules/inicio/components/resumen-inicio";
 import { getResumenInicio } from "@/server/domains/inicio/resumen";
@@ -21,12 +23,13 @@ export async function generateMetadata({
   };
 }
 
-/** Resumen con datos; si falla, la página de inicio sigue mostrando los menús. */
+/** Resumen con datos; si falla, se avisa y la página de inicio sigue mostrando los menús. */
 async function Resumen() {
   try {
     return <ResumenInicio resumen={await getResumenInicio()} />;
-  } catch {
-    return null;
+  } catch (e) {
+    unstable_rethrow(e);
+    return <ErrorCarga recurso='el resumen de inicio' detalle={(e as Error).message} />;
   }
 }
 

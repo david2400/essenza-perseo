@@ -92,7 +92,7 @@ export function MenuInicio({ nombre, dashboard }: { nombre: string | null; dashb
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder='Buscar una opción… (ej. empleados)'
               aria-label='Buscar en el menú'
-              className='h-9 w-full rounded-md border border-input bg-card pl-8 pr-9 text-sm text-foreground shadow-[var(--shadow-xs)] outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 focus-visible:border-ring focus-visible:shadow-[0_0_0_3px_hsl(var(--ring)/0.16)] [&::-webkit-search-cancel-button]:hidden'
+              className='h-9 w-full rounded-md border border-input bg-card pl-8 pr-9 text-sm text-foreground shadow-[var(--shadow-xs)] outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:shadow-[0_0_0_3px_hsl(var(--ring)/0.16)] [&::-webkit-search-cancel-button]:hidden'
             />
             {busqueda && (
               <button

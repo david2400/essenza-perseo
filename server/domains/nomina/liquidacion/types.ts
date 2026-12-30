@@ -1,1 +1,1 @@
-export type { ILiquidacion, ILiquidacionItem, ISimulacion, ISimulacionForm } from "../types";
+export type { ILiquidacion, ILiquidacionItem, IIndemnizacionForm, ISimulacion, ISimulacionForm } from "../types";

@@ -3,8 +3,10 @@ import "server-only";
 import { CONTRATOS } from "@/server/demo/gestion-humana";
 import { ServerApiError } from "@/server/lib/types";
 import { modoDemo } from "@/server/lib/fuente-datos";
+import { vacacionPerseo } from "@/server/domains/prestaciones/vacaciones/perseo";
 import { contratoPerseo } from "./perseo";
 import type { IContrato, IOtroSi, IRetiro } from "./types";
+import { hoyColombia } from "@/components/perseo/formato";
 
 /**
  * Contratos. Con PERSEO_DEMO=true usa datos de ejemplo en memoria; si no, perseo.ts
@@ -39,6 +41,18 @@ export const contratoRepository = {
     return tieneNominaAprobada(c) ? `Existe nómina en estado Aprobada desde el inicio del contrato activo (${c.fechaInicio}).` : null;
   },
 
+  /** Periodos de vacaciones pendientes a una fecha ("P. pendientes" del PHP); null si no se pueden consultar (ejemplo, sin permiso o sin datos). */
+  async vacacionesPendientes(empleadoId: number, hasta: string): Promise<number | null> {
+    if (modoDemo()) return null;
+    try {
+      const filas = await vacacionPerseo.pendientes({ empleadoId, hasta, unidades: [] });
+      return filas.find((f) => f.empleadoId === empleadoId)?.periodos ?? null;
+    } catch (error) {
+      if (error instanceof ServerApiError && [403, 404, 422].includes(error.status)) return null;
+      throw error;
+    }
+  },
+
   async otroSi(p: IOtroSi): Promise<IContrato> {
     if (!modoDemo()) return contratoPerseo.otroSi(p);
     const actual = contratos.find((c) => c.id === p.contratoId);
@@ -50,7 +64,7 @@ export const contratoRepository = {
       otroSi: actual.otroSi + 1,
       valorHora: Math.round(p.salario / VALOR_HORA_DIVISOR),
       creadoPor: "dlopez",
-      fechaCreacion: new Date().toISOString().slice(0, 10),
+      fechaCreacion: hoyColombia(),
       motivoRetiro: null,
       estado: "A",
     };

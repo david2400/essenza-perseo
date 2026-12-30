@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineArrowsRightLeft, HiOutlineCheck, HiOutlineMagnifyingGlass, HiOutlineShieldCheck } from "react-icons/hi2";
-import { Boton, BotonIcono, Campo, Casilla, CeldaPie, Datos, Entrada, PanelLateral, Pill, SeleccionMultiple, Selector, Tabla, Tarjeta, cop, fecha, notificar, num, type Columna } from "@/components/perseo";
+import { Boton, BotonIcono, Campo, Casilla, CeldaPie, Datos, Entrada, PanelLateral, Pill, SeleccionMultiple, Selector, Tabla, Tarjeta, cop, fecha, notificar, num, type Columna, Indicacion } from "@/components/perseo";
 import {
   confirmacionesIcServerAction,
   confirmarIcServerAction,
@@ -55,6 +55,11 @@ export function CruzarPagos() {
           </Boton>
         </div>
       </Tarjeta>
+      {consulta ? null : (
+        <Indicacion titulo='Consulte los pagos'>
+          Elija el estado del pago y pulse Consultar.
+        </Indicacion>
+      )}
       {consulta?.estado === "G" ? <PagosGrabados key={n} admins={consulta.admins} /> : null}
       {consulta?.estado === "C" ? <Confirmaciones key={n} admins={consulta.admins} /> : null}
       {consulta?.estado === "CC" ? <PagosConfirmados key={n} admins={consulta.admins} /> : null}

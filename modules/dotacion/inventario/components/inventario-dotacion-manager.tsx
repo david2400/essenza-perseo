@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlinePlus, HiOutlineTrash } from "react-icons/hi2";
-import { Boton, BotonIcono, Campo, CeldaPie, Entrada, Formulario, GrillaKpi, Kpi, PanelLateral, Pagina, PestanaContenido, Pestanas, Pill, Selector, Tabla, Tarjeta, cop, fecha, notificar, num, usePanel, type Columna } from "@/components/perseo";
+import { Boton, BotonIcono, Campo, CeldaPie, Entrada, Formulario, GrillaKpi, Kpi, PanelLateral, Pagina, PestanaContenido, Pestanas, Pill, Selector, Tabla, Tarjeta, cop, fecha, hoyColombia, notificar, num, usePanel, type Columna } from "@/components/perseo";
 import { ingresarInventarioServerAction, movimientosKardexServerAction, saldosDotacionServerAction } from "@/app/[locale]/(protected)/dotacion/inventario/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { ILineaIngreso, IMovimientoKardex, ISaldoArticulo } from "../models/inventario.interface";
@@ -15,7 +15,7 @@ const BAJO = 5;
 export function InventarioDotacionManager({ demo = true, saldos: s0, articulos, proveedores }: { demo?: boolean; saldos: ISaldoArticulo[]; articulos: Articulo[]; proveedores: string[] }) {
   const [saldos, setSaldos] = React.useState(s0);
   const [tab, setTab] = React.useState("ingreso");
-  const [cab, setCab] = React.useState({ proveedor: "", factura: "", fecha: "2026-12-14" });
+  const [cab, setCab] = React.useState(() => ({ proveedor: "", factura: "", fecha: hoyColombia() }));
   const [lineas, setLineas] = React.useState<ILineaIngreso[]>([{ ...LINEA }]);
   const [guardando, setGuardando] = React.useState(false);
   const kardex = usePanel<ISaldoArticulo>();

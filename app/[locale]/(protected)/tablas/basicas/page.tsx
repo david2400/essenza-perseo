@@ -8,13 +8,15 @@ import { BasicasManager } from "@/modules/tablas/basicas";
 
 export const metadata: Metadata = { title: "Tablas básicas" };
 
+const TIPOS = ["estado-civil", "parentescos", "tipos-estudio", "habitos", "antecedentes", "calificador", "opciones-calificador", "profesiones", "bancos", "documentos"] as const;
+
 export default async function BasicasPage() {
-  let datos: Record<"estado-civil" | "parentescos" | "tipos-estudio" | "habitos" | "antecedentes" | "calificador" | "opciones-calificador" | "profesiones" | "bancos" | "documentos", Registro[]>;
+  let datos: Record<(typeof TIPOS)[number], Registro[]>;
   try {
-    datos = await getRegistrosVarios(["estado-civil", "parentescos", "tipos-estudio", "habitos", "antecedentes", "calificador", "opciones-calificador", "profesiones", "bancos", "documentos"] as const);
+    datos = await getRegistrosVarios(TIPOS);
   } catch (e) {
     unstable_rethrow(e);
     return <ErrorCarga recurso="las tablas básicas" detalle={(e as Error).message} />;
   }
-  return <BasicasManager datos={datos} demo={registrosEsDemo(["estado-civil", "parentescos", "tipos-estudio", "habitos", "antecedentes", "calificador", "opciones-calificador", "profesiones", "bancos", "documentos"])} />;
+  return <BasicasManager datos={datos} demo={TIPOS.filter((t) => registrosEsDemo([t]))} />;
 }

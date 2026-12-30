@@ -1,12 +1,18 @@
 import "server-only";
 
 import { cache } from "react";
-import { accessControlFetch, perseoFetch } from "@/server/lib/server-fetch";
+import { accessControlFetch, accessControlImagen, perseoFetch } from "@/server/lib/server-fetch";
 import { idDe, indiceDe, listaCruda, nombreDe, txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { ServerApiError } from "@/server/lib/types";
 import { clientesPorId } from "@/server/lib/personas";
 import type { IEmpleadoResumen } from "./lista";
-import type { IAntecedente, IEmpleado, IEmpleadoForm, IEstudio, IHabito, IHojaVida, IPersonaACargo } from "./types";
+import { aConyuge, aEstudio, aPersonaACargo, nombreParentesco, nombreRelacionado } from "./familia";
+import { idsDeLugar, lugarDe } from "./lugares";
+import { TIPO_DOC_AC, correoValido } from "./identidad";
+import { nombreEstadoCivil } from "./identidad-catalogos";
+import { conNombre } from "./profesiones";
+import type { IAntecedente, IDetalleHojaVida, IEmpleado, IEmpleadoForm, IHabito, IHojaVida, IPersonaACargo } from "./types";
+import { hoyColombia } from "@/components/perseo/formato";
 
 /**
  * Empleados contra perseo_java + access_control.
@@ -21,11 +27,7 @@ import type { IAntecedente, IEmpleado, IEmpleadoForm, IEstudio, IHabito, IHojaVi
 const ESTADO: Record<string, IEmpleado["estado"]> = { ACTIVO: "Activo", INACTIVO: "Inactivo", RETIRADO: "Retirado" };
 const TIPO: Record<string, IEmpleado["tipoEmpleado"]> = { INTERNAL: "Planta", EXTERNAL: "Externo", APPRENTICE: "Aprendiz" };
 const TIPO_INV: Record<string, string> = { Planta: "INTERNAL", Externo: "EXTERNAL", Aprendiz: "APPRENTICE" };
-/** Códigos de EstadoCivil del PHP (HojaVidaAspirante_view: S, C, U, D, V). */
-const ESTADO_CIVIL: Record<string, string> = { S: "Soltero(a)", C: "Casado(a)", U: "Unión libre", D: "Divorciado(a)", V: "Viudo(a)" };
 const CUENTA: Record<string, string> = { AHORROS: "Ahorros", CORRIENTE: "Corriente" };
-/** Tipos de documento de Perseo -> type_id de access_control (AccessControlPersonRegistryAdapter). */
-const TIPO_DOC_AC: Record<string, string> = { CC: "CC", CE: "CE", TI: "TI", RC: "RC", NIT: "NI", PEP: "PE", PASAPORTE: "PA", PPT: "PT" };
 const ADMIN = "/catalogs/social-security-administrators";
 const AFILIACIONES = { eps: "EPS", afp: "AFP", cesantias: "SEVERANCE_FUND", caja: "CCF", arl: "ARL" } as const;
 
@@ -33,6 +35,8 @@ const inv = (m: Record<string, string>, v: string) => Object.entries(m).find(([,
 const siNo = (v: unknown) => (v === true ? "Sí" : v === false ? "No" : "");
 const bool = (v: string | boolean | undefined) => (v === "Sí" || v === true ? true : v === "No" || v === false ? false : null);
 const nulo = (v: unknown) => (v === "" || v === undefined ? null : v);
+/** Código DANE guardado como texto ("001") -> número como texto ("1"), que es el id del catálogo de municipios. */
+const codigo = (v: unknown) => (/^\s*\d+\s*$/.test(txt(v)) ? String(Number(txt(v))) : "");
 const fecha = (v: unknown) => txt(v).slice(0, 10);
 
 interface Cliente {
@@ -52,6 +56,56 @@ const clientes = cache(async () => {
   return new Map(lista.map((c) => [String(c.id_client), c]));
 });
 const unir = (...p: (string | undefined)[]) => p.filter((x) => x && x.trim()).join(" ");
+
+/** Hoja de vida de perseo_java: la usan la ficha, el formulario y la foto (una sola consulta por página). */
+const hojaDe = cache((id: number) => perseoFetch.get<Dto>(`/payroll/employees/files/${id}`));
+
+/** Nombre de una ciudad guardada con ids de parametros. Si el catálogo no la reconoce se muestra el código, no se inventa. */
+const ciudadDe = async (departamento: unknown, ciudad: unknown) =>
+  ciudad ? (await lugarDe(departamento, ciudad))?.nombre || `Código ${txt(ciudad)}` : "";
+
+/** Parte de la hoja de vida que no está en IEmpleado: personal_info (access_control), cónyuge activo, pago y ARL. */
+async function aDetalle(hoja: Dto, conyuges: Dto[]): Promise<IDetalleHojaVida> {
+  const e = hoja.employee as Dto;
+  const p = (hoja.personal_info ?? {}) as Dto;
+  const perfil = (e.labor_profile ?? {}) as Dto;
+  const conyuge = conyuges.find((c) => c.status === "ACTIVE");
+  const [ciudadExpedicion, ciudadNacimiento, ciudad, riesgoId] = await Promise.all([
+    ciudadDe(p.document_issue_state_id, p.document_issue_city_id),
+    ciudadDe(p.birth_state_id, p.birth_city_id),
+    ciudadDe(p.residence_state_id, p.residence_city_id),
+    indiceDe("/catalogs/work-centers").then((m) => m.get(e.work_center_id)?.occupational_risk_class_id),
+  ]);
+  return {
+    fechaExpedicion: fecha(p.document_issue_date),
+    ciudadExpedicion,
+    vencimiento: fecha(p.document_expiration_date),
+    ciudadNacimiento,
+    rh: txt(p.blood_type),
+    libretaMilitar: [p.military_card_number, p.military_card_class && `clase ${txt(p.military_card_class)}`].filter(Boolean).map(txt).join(" · "),
+    cabezaFamilia: siNo(p.head_of_household),
+    ocupacionPareja: txt(p.partner_occupation),
+    direccion: txt(p.residence_address),
+    barrio: txt(p.neighborhood),
+    ciudad,
+    estrato: txt(p.socioeconomic_stratum),
+    sector: txt(p.residence_zone),
+    vivienda: siNo(p.owns_house),
+    carro: siNo(p.owns_car),
+    moto: siNo(p.owns_motorcycle),
+    subtipoCotizante: txt(perfil.contributor_subtype),
+    tipoCuenta: CUENTA[txt(e.bank_account_type)] ?? "",
+    claseRiesgo: await nombreDe("/catalogs/occupational-risk-classes", riesgoId, "risk_class"),
+    contactos: await Promise.all(
+      ((p.emergency_contacts ?? []) as Dto[]).map(async (c) => ({
+        nombre: txt(c.full_name),
+        telefono: txt(c.phone),
+        parentesco: await nombreParentesco(c.kinship_code),
+      })),
+    ),
+    conyuge: conyuge ? aConyuge(conyuge) : null,
+  };
+}
 
 /** Contrato que describe la situación actual: el activo o, si no hay, el más reciente no anulado. */
 function contratoVigente(contratos: Dto[]): Dto | undefined {
@@ -177,7 +231,7 @@ export const empleadoPerseo = {
 
   async getById(id: number): Promise<IEmpleado> {
     const [hoja, contratos] = await Promise.all([
-      perseoFetch.get<Dto>(`/payroll/employees/files/${id}`),
+      hojaDe(id),
       perseoFetch.get<Dto[]>(`/payroll/contracts/employee/${id}`),
     ]);
     const e = hoja.employee as Dto;
@@ -190,18 +244,33 @@ export const empleadoPerseo = {
     const afiliacion = Object.fromEntries(
       await Promise.all(Object.entries(AFILIACIONES).map(async ([campo, tipo]) => [campo, await nombreDe(ADMIN, af[tipo])])),
     ) as Record<keyof typeof AFILIACIONES, string>;
+    const [expedicion, nacimiento, residencia] = await Promise.all([
+      lugarDe(p.document_issue_state_id, p.document_issue_city_id),
+      lugarDe(p.birth_state_id, p.birth_city_id),
+      lugarDe(p.residence_state_id, p.residence_city_id),
+    ]);
     const centro = txt((await indiceDe("/catalogs/cost-centers", "code")).get(perfil.operation_center_code)?.code);
     return {
       ...base,
       ...afiliacion,
       fechaNacimiento: fecha(p.birth_date),
       celular: txt(p.mobile_phone),
-      estadoCivil: ESTADO_CIVIL[txt(p.marital_status)] ?? txt(p.marital_status),
+      correo: txt(p.email),
+      estadoCivil: await nombreEstadoCivil(p.marital_status),
       formulario: {
+        estadoCivil: txt(p.marital_status).trim(),
         cabezaFamilia: siNo(p.head_of_household),
         ocupacionPareja: txt(p.partner_occupation),
         direccion: txt(p.residence_address),
         barrio: txt(p.neighborhood),
+        deptoExpedicion: expedicion?.departamento ?? "",
+        ciudadExpedicion: expedicion?.ciudad ?? "",
+        deptoNacimiento: nacimiento?.departamento ?? "",
+        ciudadNacimiento: nacimiento?.ciudad ?? "",
+        deptoResidencia: residencia?.departamento ?? "",
+        ciudad: residencia?.ciudad ?? "",
+        deptoLabora: codigo(perfil.work_state_code),
+        ciudadLabora: codigo(perfil.work_city_code),
         estrato: txt(p.socioeconomic_stratum),
         rh: txt(p.blood_type),
         fechaExpedicion: fecha(p.document_issue_date),
@@ -220,7 +289,35 @@ export const empleadoPerseo = {
         extSalario: ext ? txt(ext.salary) : "",
         motivo: ext ? txt(ext.reason) : "",
       },
+      casillas: {
+        horaExtra: perfil.overtime_enabled === true,
+        recargos: perfil.surcharges_enabled === true,
+        quinquenio: perfil.five_year_bonus === true,
+      },
     };
+  },
+
+  /** Requiere el permiso de droguerías: sin él (403), o si falla el cálculo, la edición sigue y se muestra "No disponible". */
+  async capacidadCredito(id: number): Promise<number | null> {
+    try {
+      return Number((await perseoFetch.get<Dto>(`/payroll/pharmacy/capacity/${id}`)).capacity ?? 0);
+    } catch (error) {
+      if (error instanceof ServerApiError) return null;
+      throw error;
+    }
+  },
+
+  /** Foto de la persona en access_control (el PHP la guardaba en fotos_empleados/{documento}.txt). */
+  async foto(id: number): Promise<string | null> {
+    const ref = txt(((await hojaDe(id)).employee as Dto).external_person_ref);
+    return accessControlImagen(`/clients/${ref}/photo`);
+  },
+
+  async guardarFoto(id: number, archivo: File): Promise<void> {
+    const ref = txt(((await hojaDe(id)).employee as Dto).external_person_ref);
+    const datos = new FormData();
+    datos.append("file", archivo, archivo.name || "foto.jpg");
+    await accessControlFetch.put(`/clients/${ref}/photo`, datos);
   },
 
   async getHojaVida(id: number): Promise<IHojaVida> {
@@ -230,13 +327,13 @@ export const empleadoPerseo = {
       perseoFetch.get<Dto[]>(`/payroll/employees/${id}/spouses`),
       perseoFetch.get<Dto[]>(`/payroll/employees/${id}/education`),
       perseoFetch.get<Dto>(`/payroll/employees/${id}/health-profile`).catch(() => null),
-      perseoFetch.get<Dto>(`/payroll/employees/files/${id}`),
+      hojaDe(id),
     ]);
     const personasACargo: IPersonaACargo[] = [
       ...conyuges.map((c) => ({
         id: c.id as number,
         identificacion: txt(c.document_number),
-        nombre: txt(c.full_name),
+        nombre: nombreRelacionado(c),
         sexo: txt(c.sex),
         fechaNacimiento: fecha(c.birth_date),
         ocupacion: txt(c.occupation),
@@ -244,31 +341,8 @@ export const empleadoPerseo = {
         dependiente: false,
         estado: c.status === "ACTIVE" ? "A" : "I",
       })),
-      ...dependientes.map((d) => ({
-        id: d.id as number,
-        identificacion: txt(d.document_number),
-        nombre: txt(d.full_name),
-        sexo: txt(d.sex),
-        fechaNacimiento: fecha(d.birth_date),
-        ocupacion: txt(d.occupation),
-        // Código de parentesco del PHP; el catálogo de parentescos aún no está en perseo_java.
-        parentesco: txt(d.kinship_code),
-        dependiente: true,
-        estado: d.status === "ACTIVE" ? "A" : "I",
-      })),
+      ...(await Promise.all(dependientes.map(aPersonaACargo))),
     ];
-    const listaEstudios: IEstudio[] = await Promise.all(
-      estudios.map(async (s) => ({
-        id: s.id as number,
-        tipo: await nombreDe("/catalogs/education-types", s.education_type_id),
-        titulo: txt(s.degree_title),
-        institucion: txt(s.institution),
-        periodos: Number(s.periods ?? 0),
-        finalizado: s.completed === true,
-        anio: (s.completion_year as number | null) ?? null,
-        ciudad: "",
-      })),
-    );
     const habitos: IHabito[] = await Promise.all(
       ((salud?.habits ?? []) as Dto[]).map(async (h) => ({
         id: h.habit_type_id as number,
@@ -282,9 +356,10 @@ export const empleadoPerseo = {
       .map((a) => ({ id: a.health_history_type_id as number, tipo: a.kind === "F" ? "Familiar" : "Personal", descripcion: txt(a.name) }));
     return {
       empleado,
+      detalle: await aDetalle(hoja, conyuges),
       personasACargo,
-      estudios: listaEstudios,
-      profesiones: ((hoja.profession_codes ?? []) as string[]).map(String),
+      estudios: await Promise.all(estudios.map(aEstudio)),
+      profesiones: await conNombre(((hoja.profession_codes ?? []) as string[]).map(String)),
       habitos,
       antecedentes,
       // Tallas de dotación (módulo de uniformes); si el empleado no tiene, queda vacío.
@@ -314,6 +389,7 @@ export const empleadoPerseo = {
    */
   async save(d: IEmpleadoForm, id?: number): Promise<IEmpleado> {
     const s = (k: string) => (typeof d[k] === "string" ? (d[k] as string).trim() : "");
+    if (!correoValido(s("correo"))) throw new ServerApiError({ status: 422, message: "El correo electrónico no es válido." });
     const [primerNombre = "", ...otrosNombres] = s("nombres").split(/\s+/);
     const [primerApellido = "", ...otrosApellidos] = s("apellidos").split(/\s+/);
     const identidad = {
@@ -328,21 +404,48 @@ export const empleadoPerseo = {
       status: "ACTIVE",
     };
     let ref: string;
+    // El PUT de datos personales reemplaza todo: se parte de lo guardado para no borrar lo que el formulario no
+    // muestra (contactos de emergencia, libreta militar, zona, peso, talla, pertenencia étnica…).
+    let personales: Dto = {};
+    let perfilActual: Dto = {};
+    /** Se resuelve antes de escribir la persona: si una ciudad no está en el catálogo no queda nada a medias. */
+    const lugares = () =>
+      Promise.all([
+        idsDeLugar("ciudad de expedición", s("deptoExpedicion"), s("ciudadExpedicion"), [personales.document_issue_state_id, personales.document_issue_city_id]),
+        idsDeLugar("ciudad de nacimiento", s("deptoNacimiento"), s("ciudadNacimiento"), [personales.birth_state_id, personales.birth_city_id]),
+        idsDeLugar("ciudad de residencia", s("deptoResidencia"), s("ciudad"), [personales.residence_state_id, personales.residence_city_id]),
+      ]);
+    let ids: Awaited<ReturnType<typeof lugares>>;
     if (id) {
-      const actual = (await perseoFetch.get<Dto>(`/payroll/employees/files/${id}`)).employee as Dto;
+      const hoja = await perseoFetch.get<Dto>(`/payroll/employees/files/${id}`);
+      const actual = hoja.employee as Dto;
+      personales = (hoja.personal_info ?? {}) as Dto;
+      perfilActual = (actual.labor_profile ?? {}) as Dto;
       ref = txt(actual.external_person_ref);
-      await accessControlFetch.put(`/clients/${ref}`, { id_client: Number(ref), ...identidad });
+      ids = await lugares();
+      // Aquí solo se corrigen nombres y sexo. Si cambia el tipo de documento lo guarda perseo_java en los dos registros,
+      // y lo devuelve si falla: por eso se envía el que ya tiene el empleado.
+      const tipoActual = txt(actual.document_type);
+      await accessControlFetch.put(`/clients/${ref}`, { id_client: Number(ref), ...identidad, type_id: TIPO_DOC_AC[tipoActual] ?? tipoActual });
     } else {
       const existentes = await accessControlFetch.get<Cliente[]>("/clients", { params: { cardId: s("cedula") } });
       const mismo = existentes.find((c) => !c.type_id || c.type_id === identidad.type_id);
       if (mismo) {
         ref = String(mismo.id_client);
+        personales = await accessControlFetch.get<Dto>(`/clients/${ref}/personal-info`).catch((error) => {
+          if (error instanceof ServerApiError && error.status === 404) return {};
+          throw error;
+        });
+        ids = await lugares();
         await accessControlFetch.put(`/clients/${ref}`, { id_client: mismo.id_client, ...identidad });
       } else {
+        ids = await lugares();
         ref = String((await accessControlFetch.post<Cliente>("/clients", identidad)).id_client);
       }
     }
 
+    const [[expDepto, expCiudad], [nacDepto, nacCiudad], [resDepto, resCiudad]] = ids;
+    const entero = (k: string) => (/^\d+$/.test(s(k)) ? Number(s(k)) : null);
     const externo = s("tipoEmpleado") === "Externo";
     const centro = (await listaCruda("/catalogs/cost-centers")).find((c) => c.code === s("centro"));
     const subcentro = (await listaCruda("/catalogs/sub-cost-centers")).find((x) => x.cost_center_id === centro?.id && x.name === s("subcentro"));
@@ -351,11 +454,13 @@ export const empleadoPerseo = {
       const admin = (await listaCruda(ADMIN)).find((a) => a.administrator_type === tipo && a.name === s(campo));
       if (admin) afiliaciones[tipo] = admin.id as number;
     }
+    /** Casilla del formulario; si no viene en los datos, conserva la guardada. */
+    const casilla = (campo: string, actual: unknown) => (typeof d[campo] === "boolean" ? d[campo] : actual === true);
     const cuerpo = {
       external_person_ref: ref,
       document_type: s("tipoDocumento"),
       document_number: s("cedula"),
-      hire_date: id ? undefined : new Date().toISOString().slice(0, 10),
+      hire_date: id ? undefined : hoyColombia(),
       labor_profile: {
         employee_type: TIPO_INV[s("tipoEmpleado")] ?? "INTERNAL",
         contributor_subtype: nulo(s("subtipo")),
@@ -365,9 +470,12 @@ export const empleadoPerseo = {
         accounting_cost_center_code: subcentro?.legacy_id !== undefined && subcentro?.legacy_id !== null ? txt(subcentro.legacy_id) : null,
         // IdPucAfecta del PHP: código de /api/payroll/accounting-plans.
         accounting_plan_code: /^\d+$/.test(s("puc")) ? Number(s("puc")) : null,
-        overtime_enabled: false,
-        surcharges_enabled: false,
-        five_year_bonus: false,
+        overtime_enabled: casilla("horaExtra", perfilActual.overtime_enabled),
+        surcharges_enabled: casilla("recargos", perfilActual.surcharges_enabled),
+        five_year_bonus: casilla("quinquenio", perfilActual.five_year_bonus),
+        // IdDptoLabora e IdCiudadLabora: DANE con ceros (63 y 001). La nómina electrónica los une para armar el municipio.
+        work_state_code: entero("deptoLabora") === null || entero("ciudadLabora") === null ? null : s("deptoLabora").padStart(2, "0"),
+        work_city_code: entero("deptoLabora") === null || entero("ciudadLabora") === null ? null : s("ciudadLabora").padStart(3, "0"),
         pharmacy_credit_limit: s("capacidadManual") ? Number(s("capacidadManual")) : null,
       },
       work_center_id: await idDe("/catalogs/work-centers", s("centroTrabajo"), "description"),
@@ -375,17 +483,25 @@ export const empleadoPerseo = {
       bank_account_type: nulo(inv(CUENTA, s("tipoCuenta"))),
       bank_account_number: nulo(s("cuenta")),
       affiliations: afiliaciones,
-      affiliations_effective_from: id ? undefined : new Date().toISOString().slice(0, 10),
+      affiliations_effective_from: id ? undefined : hoyColombia(),
       personal_info: {
+        ...personales,
         birth_date: nulo(s("fechaNacimiento")),
         document_issue_date: nulo(s("fechaExpedicion")),
         document_expiration_date: nulo(s("vencimiento")),
-        marital_status: inv(ESTADO_CIVIL, s("estadoCivil")),
+        document_issue_state_id: expDepto,
+        document_issue_city_id: expCiudad,
+        birth_state_id: nacDepto,
+        birth_city_id: nacCiudad,
+        residence_state_id: resDepto,
+        residence_city_id: resCiudad,
+        marital_status: nulo(s("estadoCivil")),
         blood_type: nulo(s("rh")),
         residence_address: nulo(s("direccion")),
         neighborhood: nulo(s("barrio")),
         socioeconomic_stratum: s("estrato") ? Number(s("estrato")) : null,
         mobile_phone: nulo(s("celular")),
+        email: nulo(s("correo")),
         owns_house: bool(d.vivienda),
         owns_car: bool(d.carro),
         owns_motorcycle: bool(d.moto),

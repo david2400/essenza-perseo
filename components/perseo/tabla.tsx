@@ -5,6 +5,7 @@ import { BiChevronDown, BiChevronLeft, BiChevronRight, BiChevronUp, BiSearch } f
 import { HiOutlineArrowDownTray } from "react-icons/hi2";
 import { cn } from "@repo/ui/utils";
 import { normalizar } from "./formato";
+import { cambiarParametros } from "./url";
 
 /** Definición de columna. `valor` se usa para ordenar, buscar y exportar; `celda` para pintar. */
 export interface Columna<T> {
@@ -36,6 +37,8 @@ export interface TablaProps<T> {
   barra?: React.ReactNode;
   /** Nombre del archivo CSV; si se omite no se muestra "Exportar". */
   exportar?: string;
+  /** Nombre con el que se recuerdan página, orden y búsqueda al recargar; por defecto, el de `exportar`. */
+  recordar?: string;
   densa?: boolean;
   /** Agrupa filas consecutivas con el mismo valor y pinta un encabezado de grupo. */
   agrupar?: (fila: T) => string;
@@ -50,6 +53,51 @@ function aCsv<T>(columnas: Columna<T>[], filas: T[]) {
   return [cab, ...cuerpo].join("\n");
 }
 
+const PRIVADO = (nombre: string) => `tabla:${window.location.pathname}:${nombre}`;
+
+/**
+ * Recuerda página y orden en la dirección, para que sobrevivan a una recarga o al botón Atrás. El texto buscado puede
+ * ser una cédula: va en `sessionStorage` y la dirección solo indica que lo hay.
+ */
+function useRecordarTabla(
+  nombreActual: string | undefined,
+  estado: { q: string; orden: { id: string; asc: boolean } | null; pagina: number },
+  restaurar: (e: { q: string; orden: { id: string; asc: boolean } | null; pagina: number }) => void,
+) {
+  // El nombre puede llevar el periodo consultado: se conserva el del montaje.
+  const [nombre] = React.useState(() => (nombreActual ? normalizar(nombreActual).replace(/[^a-z0-9]+/g, "-") : null));
+  const [listo, setListo] = React.useState(false);
+  const { q, orden, pagina } = estado;
+  const hayTexto = q !== "";
+
+  React.useEffect(() => {
+    if (!nombre) return;
+    const p = new URLSearchParams(window.location.search);
+    const pag = Number(p.get(`${nombre}-pag`));
+    const [id, sentido] = (p.get(`${nombre}-orden`) ?? "").split(".");
+    const texto = p.has(`${nombre}-q`) ? (sessionStorage.getItem(PRIVADO(nombre)) ?? "") : "";
+    if (pag > 1 || id || texto) restaurar({ q: texto, orden: id ? { id, asc: sentido !== "desc" } : null, pagina: Number.isInteger(pag) && pag > 1 ? pag - 1 : 0 });
+    setListo(true);
+    // Si la tabla se quita (otra consulta, otra pestaña), la siguiente empieza en la primera página.
+    return () => cambiarParametros({ [`${nombre}-pag`]: null, [`${nombre}-orden`]: null, [`${nombre}-q`]: null });
+    // Solo al montar: después manda el estado de la tabla.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  React.useEffect(() => {
+    if (nombre && listo) sessionStorage.setItem(PRIVADO(nombre), q);
+  }, [nombre, listo, q]);
+
+  React.useEffect(() => {
+    if (!nombre || !listo) return;
+    cambiarParametros({
+      [`${nombre}-pag`]: pagina > 0 ? String(pagina + 1) : null,
+      [`${nombre}-orden`]: orden ? `${orden.id}.${orden.asc ? "asc" : "desc"}` : null,
+      [`${nombre}-q`]: hayTexto ? "1" : null,
+    });
+  }, [nombre, listo, pagina, orden, hayTexto]);
+}
+
 export function Tabla<T>({
   columnas,
   filas,
@@ -62,6 +110,7 @@ export function Tabla<T>({
   pie,
   barra,
   exportar,
+  recordar,
   densa,
   agrupar,
   className,
@@ -69,7 +118,12 @@ export function Tabla<T>({
 }: TablaProps<T>) {
   const [q, setQ] = React.useState("");
   const [orden, setOrden] = React.useState<{ id: string; asc: boolean } | null>(null);
-  const [pagina, setPagina] = React.useState(0);
+  const [paginaPedida, setPagina] = React.useState(0);
+  useRecordarTabla(recordar ?? exportar, { q, orden, pagina: paginaPedida }, (e) => {
+    setQ(e.q);
+    setOrden(e.orden);
+    setPagina(e.pagina);
+  });
 
   // El filtro trabaja con una copia diferida del texto: la escritura en el buscador se pinta de
   // inmediato y React recalcula las filas cuando hay tiempo libre (tablas de miles de filas).
@@ -109,10 +163,17 @@ export function Tabla<T>({
     return r;
   }, [filas, qDiferida, textos, orden, columnas]);
 
-  React.useEffect(() => setPagina(0), [q, filas]);
+  // Al cambiar los datos se vuelve a la primera página (no al montar: ahí se restaura la recordada).
+  const filasPrevias = React.useRef(filas);
+  React.useEffect(() => {
+    if (filasPrevias.current === filas) return;
+    filasPrevias.current = filas;
+    setPagina(0);
+  }, [filas]);
 
   const total = filtradas.length;
   const paginas = Math.max(1, Math.ceil(total / porPagina));
+  const pagina = Math.min(paginaPedida, paginas - 1);
   const visibles = filtradas.slice(pagina * porPagina, pagina * porPagina + porPagina);
 
   const descargar = () => {
@@ -128,6 +189,10 @@ export function Tabla<T>({
   const alinear = (c: Columna<T>) => (c.alinear === "der" ? "text-right" : c.alinear === "centro" ? "text-center" : "text-left");
   const celdaPad = densa ? "px-3 py-2" : "px-4 py-3";
 
+  // En el celular la columna de botones queda a la vista a la derecha y la primera se desplaza con las demás.
+  const ultima = columnas[columnas.length - 1];
+  const deAcciones = (c: Columna<T>) => c === ultima && columnas.length > 2 && c.alinear === "der" && !c.valor && !!c.celda;
+
   let grupoAnterior: string | null = null;
 
   return (
@@ -140,10 +205,13 @@ export function Tabla<T>({
               <input
                 type='search'
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setPagina(0);
+                }}
                 placeholder={typeof buscar === "string" ? buscar : "Buscar…"}
                 aria-label={typeof buscar === "string" ? buscar : "Buscar en la tabla"}
-                className='h-9 w-full rounded-md border border-input bg-card pl-8 pr-3 text-sm shadow-[var(--shadow-xs)] outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:shadow-[0_0_0_3px_hsl(var(--ring)/0.16)]'
+                className='h-9 w-full rounded-md border border-input bg-card pl-8 pr-3 text-sm shadow-[var(--shadow-xs)] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:shadow-[0_0_0_3px_hsl(var(--ring)/0.16)]'
               />
             </div>
           ) : null}
@@ -160,7 +228,8 @@ export function Tabla<T>({
         </div>
       ) : null}
 
-      <div className='scrollbar-thin overflow-x-auto rounded-lg border border-border'>
+      {/* relative: los textos sr-only (absolutos) de las celdas quedan dentro del desplazamiento y no ensanchan la página. */}
+      <div className='scrollbar-thin relative overflow-x-auto rounded-lg border border-border'>
         <table className='w-full border-collapse text-sm'>
           <thead className='bg-muted/60'>
             <tr>
@@ -177,13 +246,14 @@ export function Tabla<T>({
                       "whitespace-nowrap border-b border-border text-xs font-medium text-muted-foreground",
                       densa ? "px-3 py-2" : "px-4 py-2.5",
                       alinear(c),
-                      c.fija && "sticky left-0 z-10 bg-muted",
+                      c.fija && "md:sticky md:left-0 md:z-10 md:bg-muted",
+                      deAcciones(c) && "max-md:sticky max-md:right-0 max-md:z-10 max-md:bg-muted max-md:px-1",
                     )}>
                     {puede ? (
                       <button
                         type='button'
                         onClick={() => setOrden((o) => (o?.id === c.id ? { id: c.id, asc: !o.asc } : { id: c.id, asc: true }))}
-                        className={cn("focus-ring inline-flex items-center gap-1 rounded hover:text-foreground", c.alinear === "der" && "flex-row-reverse")}>
+                        className={cn("focus-ring inline-flex min-h-6 min-w-6 items-center gap-1 rounded hover:text-foreground pointer-coarse:min-h-9", c.alinear === "der" && "flex-row-reverse")}>
                         {c.titulo}
                         {activo ? (
                           orden!.asc ? <BiChevronUp className='h-3.5 w-3.5' aria-hidden='true' /> : <BiChevronDown className='h-3.5 w-3.5' aria-hidden='true' />
@@ -240,7 +310,8 @@ export function Tabla<T>({
                           celdaPad,
                           alinear(c),
                           c.alinear === "der" && "tabular-nums",
-                          c.fija && "sticky left-0 z-[1] bg-card",
+                          c.fija && "md:sticky md:left-0 md:z-[1] md:bg-card",
+                          deAcciones(c) && "max-md:sticky max-md:right-0 max-md:z-[1] max-md:bg-card max-md:px-1 max-md:[&_button[title]]:w-9 max-md:shadow-[-1px_0_0_hsl(var(--border))]",
                           c.className,
                         )}>
                         {c.celda ? c.celda(f) : (c.valor?.(f) ?? "—")}
@@ -265,9 +336,9 @@ export function Tabla<T>({
             <button
               type='button'
               disabled={pagina === 0}
-              onClick={() => setPagina((p) => p - 1)}
+              onClick={() => setPagina(pagina - 1)}
               aria-label='Página anterior'
-              className='focus-ring grid h-8 w-8 place-items-center rounded-md border border-border bg-card hover:bg-muted disabled:opacity-40'>
+              className='focus-ring grid h-8 w-8 place-items-center rounded-md border pointer-coarse:h-11 pointer-coarse:w-11 border-border bg-card hover:bg-muted disabled:opacity-40'>
               <BiChevronLeft className='h-4 w-4' aria-hidden='true' />
             </button>
             <span className='px-2 tabular-nums'>
@@ -276,9 +347,9 @@ export function Tabla<T>({
             <button
               type='button'
               disabled={pagina >= paginas - 1}
-              onClick={() => setPagina((p) => p + 1)}
+              onClick={() => setPagina(pagina + 1)}
               aria-label='Página siguiente'
-              className='focus-ring grid h-8 w-8 place-items-center rounded-md border border-border bg-card hover:bg-muted disabled:opacity-40'>
+              className='focus-ring grid h-8 w-8 place-items-center rounded-md border pointer-coarse:h-11 pointer-coarse:w-11 border-border bg-card hover:bg-muted disabled:opacity-40'>
               <BiChevronRight className='h-4 w-4' aria-hidden='true' />
             </button>
           </div>

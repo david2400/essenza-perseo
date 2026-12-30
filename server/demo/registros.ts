@@ -11,8 +11,8 @@ const lista = (xs: readonly string[], extra?: (x: string, i: number) => Registro
   xs.map((x, i) => ({ id: i + 1, nombre: x, estado: i % 9 === 8 ? "I" : "A", ...(extra?.(x, i) ?? {}) }));
 
 export const REGISTROS: Record<TipoRegistro, Registro[]> = {
-  unidades: lista(UNIDADES, (_, i) => ({ tipo: i < 5 ? "Unidad" : "Departamento", jefe: String(entre(r, 1, 120)) })),
-  areas: lista(AREAS, (_, i) => ({ unidad: UNIDADES[i % UNIDADES.length], unidadPago: UNIDADES[i % UNIDADES.length], jefe: String(entre(r, 1, 120)), coordinador: "" })),
+  unidades: lista(UNIDADES, (_, i) => ({ tipo: i < 5 ? "Unidad" : "Departamento", jefe: String(1000 + entre(r, 0, 100)) })),
+  areas: lista(AREAS, (_, i) => ({ unidad: UNIDADES[i % UNIDADES.length], unidadPago: UNIDADES[i % UNIDADES.length], jefe: String(1000 + entre(r, 0, 100)), coordinador: "" })),
   cargos: lista(CARGOS, (x) => ({ director: /Director|Jefe|Coordinador/i.test(x), dobleProgramacion: /Enfermer|Auxiliar/i.test(x), vacaciones: entre(r, 1, 3) })),
   "tipos-contrato": [
     { id: 1, nombre: "Término indefinido", tipoLegal: "Término indefinido", liquidacion: "Indefinida", base: "Salario fijo", frecuencia: "Quincenal", sena: true, icbf: true, caja: true, salud: true, afp: true, arl: true, prima: true, cesantias: true, vacaciones: true, estado: "A" },

@@ -6,11 +6,12 @@ import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
 import { getCreditosPuntosVenta, getPuntosVenta, type ICreditoPuntoVenta, type IPuntoVenta } from "@/server/domains/servicios/puntos-venta";
 import { PuntosVentaManager } from "@/modules/servicios/puntos-venta";
+import { hoyColombia } from "@/components/perseo/formato";
 
 /** Mes en curso hasta hoy (con datos de ejemplo, la primera quincena de diciembre de 2026). */
 function rango() {
   if (modoDemo()) return { desde: "2026-12-01", hasta: "2026-12-15" };
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = hoyColombia();
   return { desde: `${hoy.slice(0, 8)}01`, hasta: hoy };
 }
 

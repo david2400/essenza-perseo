@@ -1,16 +1,20 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlineArrowLeft, HiOutlineArrowRight, HiOutlineCheck, HiOutlineInformationCircle, HiOutlineSparkles, HiOutlineCamera } from "react-icons/hi2";
+import { HiOutlineArrowLeft, HiOutlineArrowRight, HiOutlineCheck, HiOutlineInformationCircle, HiOutlineSparkles } from "react-icons/hi2";
 import { useRouter } from "@/shared/i18n/routing";
 import { cn } from "@repo/ui/utils";
 import { Aviso, Boton, Campo, Entrada, Formulario, Interruptor, Pagina, Pill, Selector, Tarjeta, notificar, cop } from "@/components/perseo";
-import { buscarAspiranteAprobadoServerAction, guardarEmpleadoServerAction } from "@/app/[locale]/(protected)/empleados/actions";
+import { buscarAspiranteAprobadoServerAction, guardarEmpleadoServerAction, guardarFotoEmpleadoServerAction } from "@/app/[locale]/(protected)/empleados/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
+import { SelectorUbicacion } from "@/modules/servicios/viaticos/components/ubicacion";
 import type { ICatalogos } from "@/server/domains/catalogos/types";
-import type { IEmpleado } from "../models/empleado.interface";
+import type { IUbicacion } from "@/server/domains/servicios/viaticos/types";
+import { CampoFoto } from "../components/campo-foto";
+import { ESTADOS_CIVILES, TIPOS_DOCUMENTO, codigoEstadoCivil, conGuardada, correoValido, esExtranjero, exigePareja } from "@/server/domains/gestion-humana/empleados/identidad";
+import type { IEmpleado, IFotoEmpleado, IListasIdentidad } from "../models/empleado.interface";
 
-const PASOS = ["Identificación", "Datos personales", "Residencia y contacto", "Vinculación laboral", "Seguridad social", "Pago y nómina", "Foto y confirmación"];
+const PASOS = ["Identificación", "Datos personales", "Residencia y contacto", "Vinculación laboral", "Seguridad social", "Pago y nómina", "Confirmación"];
 
 type Datos = Record<string, string | boolean>;
 
@@ -44,9 +48,36 @@ const OBLIGATORIOS_EXTERNO: Record<number, string[]> = {
   3: ["tipoEmpleado", "cargo", "extInicio", "extFin", "extSalario"],
 };
 
+/** Campos de departamento y municipio de cada paso. */
+const UBICACIONES: Record<number, [string, string][]> = {
+  0: [["deptoExpedicion", "ciudadExpedicion"]],
+  1: [["deptoNacimiento", "ciudadNacimiento"]],
+  2: [["deptoResidencia", "ciudad"]],
+  3: [["deptoLabora", "ciudadLabora"]],
+};
+
 /** Wizard de creación/edición de la hoja de vida (Empleados_controller::crear / editar). */
-export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: boolean; empleado?: IEmpleado; catalogos: ICatalogos }) {
-  const { afp: AFP, arl: ARL, areas: AREAS, bancos: BANCOS, cajas: CAJAS, cargos: CARGOS, centros: CENTROS, cesantias: CESANTIAS, ciudades: CIUDADES, eps: EPS, jornadas: JORNADAS, unidades: UNIDADES } = catalogos;
+export function FormEmpleado({
+  demo = true,
+  empleado,
+  catalogos,
+  departamentos,
+  listas,
+  capacidad = null,
+  foto,
+}: {
+  demo?: boolean;
+  empleado?: IEmpleado;
+  catalogos: ICatalogos;
+  departamentos: IUbicacion[];
+  /** Estados civiles y tipos de documento de parametros. */
+  listas: IListasIdentidad;
+  /** Capacidad de crédito calculada por Perseo; null si no se pudo consultar. */
+  capacidad?: number | null;
+  /** Foto guardada; no viene al crear. */
+  foto?: IFotoEmpleado;
+}) {
+  const { afp: AFP, arl: ARL, areas: AREAS, bancos: BANCOS, cajas: CAJAS, cargos: CARGOS, centros: CENTROS, cesantias: CESANTIAS, eps: EPS, jornadas: JORNADAS, unidades: UNIDADES } = catalogos;
   const router = useRouter();
   const [paso, setPaso] = React.useState(0);
   const [d, setD] = React.useState<Datos>((): Datos =>
@@ -58,10 +89,11 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
           apellidos: empleado.apellidos,
           sexo: empleado.sexo,
           fechaNacimiento: empleado.fechaNacimiento,
-          estadoCivil: empleado.estadoCivil,
+          estadoCivil: codigoEstadoCivil(empleado.estadoCivil),
           cabezaFamilia: "No",
           direccion: "Calle 21 # 14-35",
-          ciudad: empleado.ciudad,
+          deptoResidencia: "63",
+          ciudad: "1",
           celular: empleado.celular,
           correo: empleado.correo,
           vivienda: "Sí",
@@ -88,15 +120,23 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
           tipoCuenta: "Ahorros",
           cuenta: empleado.cuenta,
           ...empleado.formulario,
+          ...empleado.casillas,
         }
-      : { tipoDocumento: "CC", subtipo: "00", tipoEmpleado: "Planta", empresa: "Comfenalco Quindío", caja: catalogos.cajas[0] ?? "", riesgo: "1" },
+      : { tipoDocumento: listas.tiposDocumento.some((o) => o.valor === "CC" && o.activo) ? "CC" : "", subtipo: "00", tipoEmpleado: "Planta", empresa: "Comfenalco Quindío", caja: catalogos.cajas[0] ?? "", riesgo: "1" },
   );
+  const guardadoCivil = empleado ? empleado.formulario?.estadoCivil ?? codigoEstadoCivil(empleado.estadoCivil) : "";
   const [errores, setErrores] = React.useState<Record<string, boolean>>({});
   const [precarga, setPrecarga] = React.useState<string | null>(null);
 
   const externo = d.tipoEmpleado === "Externo";
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setD((x) => ({ ...x, [k]: e.target.value }));
   const v = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : "");
+  /** Departamento y municipio (códigos DANE) guardados como texto en dos campos del formulario. */
+  const ubicacion = (depto: string, ciudad: string) => ({
+    departamento: v(depto) ? Number(v(depto)) : null,
+    ciudad: v(ciudad) ? Number(v(ciudad)) : null,
+    alCambiar: (a: number | null, b: number | null) => setD((x) => ({ ...x, [depto]: a === null ? "" : String(a), [ciudad]: b === null ? "" : String(b) })),
+  });
   const err = (k: string) => (errores[k] ? "Campo obligatorio." : undefined);
 
   /**
@@ -108,7 +148,7 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
     if (!ced || empleado) return;
     const asp = await ejecutarAccion(() => buscarAspiranteAprobadoServerAction(ced));
     if (asp) {
-      const [n1 = "", n2 = "", a1 = "", a2 = ""] = asp.nombre.split(" ");
+      const [n1 = "", n2 = "", a1 = "", a2 = ""] = asp.nombre1 ? [asp.nombre1, asp.nombre2, asp.apellido1, asp.apellido2] : asp.nombre.split(" ");
       setD((x) => ({ ...x, nombres: `${n1} ${n2}`.trim(), apellidos: `${a1} ${a2}`.trim(), celular: asp.celular, correo: asp.correo, fechaNacimiento: asp.fechaNacimiento, cargo: asp.vacante }));
       setPrecarga("aspirante");
     } else setPrecarga(null);
@@ -116,30 +156,43 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
 
   const requeridos = (p: number) => {
     const base = externo ? OBLIGATORIOS_EXTERNO[p] ?? [] : OBLIGATORIOS[p] ?? [];
-    // Regla PHP: si el estado civil es casado o unión libre se exige la ocupación de la pareja.
-    if (!externo && p === 1 && /Casado|Unión/.test(v("estadoCivil"))) return [...base, "ocupacionPareja"];
+    if (!externo && p === 1 && exigePareja(v("estadoCivil"))) return [...base, "ocupacionPareja"];
     return base;
   };
 
   const siguiente = () => {
     const faltan = requeridos(paso).filter((k) => !v(k));
-    setErrores(Object.fromEntries(faltan.map((k) => [k, true])));
+    // Un departamento sin municipio no se puede guardar.
+    for (const [depto, ciudad] of UBICACIONES[paso] ?? []) if (v(depto) && !v(ciudad) && !faltan.includes(ciudad)) faltan.push(ciudad);
+    const correoMalo = paso === 2 && !correoValido(v("correo"));
+    setErrores(Object.fromEntries([...faltan, ...(correoMalo ? ["correo"] : [])].map((k) => [k, true])));
     if (faltan.length) {
       notificar(`Faltan ${faltan.length} campo(s) obligatorio(s) en este paso.`, "error");
+      return;
+    }
+    if (correoMalo) {
+      notificar("El correo electrónico no es válido.", "error");
       return;
     }
     if (paso < PASOS.length - 1) setPaso(paso + 1);
   };
 
+  /** Foto elegida y aún sin guardar: se sube después del empleado, porque necesita su identificador. */
+  const [fotoNueva, setFotoNueva] = React.useState<File | null>(null);
   const [guardando, setGuardando] = React.useState(false);
   const guardar = async () => {
     setGuardando(true);
     const r = await ejecutarAccion(() => guardarEmpleadoServerAction(d, empleado?.id), empleado ? "Se actualizó la hoja de vida." : "Se creó el empleado.");
+    if (r && fotoNueva) {
+      const datos = new FormData();
+      datos.append("file", fotoNueva);
+      // El empleado ya quedó guardado: si falla la foto se avisa y se va a la ficha, para no crearlo dos veces.
+      if (!(await ejecutarAccion(() => guardarFotoEmpleadoServerAction(r.id, datos))))
+        notificar("El empleado quedó guardado, pero la foto no. Vuelva a subirla desde Editar.", "error");
+    }
     setGuardando(false);
     if (r) router.push(`/empleados/${r.id}`);
   };
-
-  const salarioMin = 1_423_500;
 
   return (
     <Pagina
@@ -186,7 +239,7 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
             {paso === 0 ? (
               <Formulario columnas={3}>
                 <Campo etiqueta='Tipo de documento' requerido error={err("tipoDocumento")}>
-                  <Selector value={v("tipoDocumento")} onChange={set("tipoDocumento")} opciones={[{ valor: "CC", texto: "Cédula de ciudadanía" }, { valor: "CE", texto: "Cédula de extranjería" }, { valor: "PPT", texto: "Permiso por protección temporal" }, { valor: "PA", texto: "Pasaporte" }]} />
+                  <Selector value={v("tipoDocumento")} onChange={set("tipoDocumento")} opciones={conGuardada(listas.tiposDocumento, TIPOS_DOCUMENTO, empleado?.tipoDocumento ?? "")} vacio='Seleccione…' />
                 </Campo>
                 <Campo etiqueta='Número de identificación' requerido error={err("cedula")} ayuda='Al salir del campo se busca en vinculación y aspirantes.'>
                   <Entrada inputMode='numeric' value={v("cedula")} onChange={set("cedula")} onBlur={validarCedula} disabled={Boolean(empleado)} aria-invalid={errores.cedula || undefined} />
@@ -194,10 +247,10 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                 <Campo etiqueta='Fecha de expedición'>
                   <Entrada type='date' value={v("fechaExpedicion")} onChange={set("fechaExpedicion")} />
                 </Campo>
-                <Campo etiqueta='Ciudad de expedición'>
-                  <Selector value={v("ciudadExpedicion")} onChange={set("ciudadExpedicion")} opciones={CIUDADES} vacio='Seleccione…' />
+                <Campo etiqueta='Ciudad de expedición' error={err("ciudadExpedicion")}>
+                  <SelectorUbicacion etiqueta='Ciudad de expedición' departamentos={departamentos} {...ubicacion("deptoExpedicion", "ciudadExpedicion")} />
                 </Campo>
-                {v("tipoDocumento") !== "CC" ? (
+                {esExtranjero(v("tipoDocumento")) ? (
                   <Campo etiqueta='Fecha de vencimiento del documento' ayuda='Se notifica a gestión humana antes del vencimiento.'>
                     <Entrada type='date' value={v("vencimiento")} onChange={set("vencimiento")} />
                   </Campo>
@@ -217,13 +270,13 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                 <Campo etiqueta='Fecha de nacimiento' requerido error={err("fechaNacimiento")}>
                   <Entrada type='date' value={v("fechaNacimiento")} onChange={set("fechaNacimiento")} />
                 </Campo>
-                <Campo etiqueta='Ciudad de nacimiento'>
-                  <Selector value={v("ciudadNacimiento")} onChange={set("ciudadNacimiento")} opciones={CIUDADES} vacio='Seleccione…' />
+                <Campo etiqueta='Ciudad de nacimiento' error={err("ciudadNacimiento")}>
+                  <SelectorUbicacion etiqueta='Ciudad de nacimiento' departamentos={departamentos} {...ubicacion("deptoNacimiento", "ciudadNacimiento")} />
                 </Campo>
                 <Campo etiqueta='Estado civil' requerido={!externo} error={err("estadoCivil")}>
-                  <Selector value={v("estadoCivil")} onChange={set("estadoCivil")} opciones={["Soltero(a)", "Casado(a)", "Unión libre", "Divorciado(a)", "Viudo(a)"]} vacio='Seleccione…' />
+                  <Selector value={v("estadoCivil")} onChange={set("estadoCivil")} opciones={conGuardada(listas.estadosCiviles, ESTADOS_CIVILES, guardadoCivil)} vacio='Seleccione…' />
                 </Campo>
-                {/Casado|Unión/.test(v("estadoCivil")) ? (
+                {exigePareja(v("estadoCivil")) ? (
                   <Campo etiqueta='Ocupación de la pareja' requerido={!externo} error={err("ocupacionPareja")}>
                     <Entrada value={v("ocupacionPareja")} onChange={set("ocupacionPareja")} />
                   </Campo>
@@ -234,9 +287,13 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                 <Campo etiqueta='Tipo sanguíneo'>
                   <Selector value={v("rh")} onChange={set("rh")} opciones={["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"]} vacio='Seleccione…' />
                 </Campo>
-                <Campo etiqueta='Pertenencia étnica'>
-                  <Selector value={v("etnia")} onChange={set("etnia")} opciones={["Ninguna", "Indígena", "Afrocolombiano", "Raizal", "Palenquero", "Rrom"]} vacio='Seleccione…' />
-                </Campo>
+                {/* Con datos reales no se muestra: faltan los códigos del catálogo PertenenciaEtnica y lo elegido se perdería. */}
+                {demo ? (
+                  <Campo etiqueta='Pertenencia étnica'>
+                    <Selector value={v("etnia")} onChange={set("etnia")} opciones={["Ninguna", "Indígena", "Afrocolombiano", "Raizal", "Palenquero", "Rrom"]} vacio='Seleccione…' />
+                  </Campo>
+                ) : null}
+                <CampoFoto actual={foto} nueva={fotoNueva} alCambiar={setFotoNueva} />
               </Formulario>
             ) : paso === 2 ? (
               <Formulario columnas={3}>
@@ -247,16 +304,16 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                   <Entrada value={v("barrio")} onChange={set("barrio")} />
                 </Campo>
                 <Campo etiqueta='Ciudad' requerido={!externo} error={err("ciudad")}>
-                  <Selector value={v("ciudad")} onChange={set("ciudad")} opciones={CIUDADES} vacio='Seleccione…' />
+                  <SelectorUbicacion etiqueta='Ciudad de residencia' departamentos={departamentos} {...ubicacion("deptoResidencia", "ciudad")} />
                 </Campo>
                 <Campo etiqueta='Estrato'>
-                  <Selector value={v("estrato")} onChange={set("estrato")} opciones={["1", "2", "3", "4", "5", "6"]} vacio='Seleccione…' />
+                  <Selector value={v("estrato")} onChange={set("estrato")} opciones={["1", "2", "3", "4", "5"]} vacio='Seleccione…' />
                 </Campo>
                 <Campo etiqueta='Teléfono móvil' requerido={!externo} error={err("celular")}>
                   <Entrada inputMode='tel' value={v("celular")} onChange={set("celular")} />
                 </Campo>
-                <Campo etiqueta='Correo electrónico'>
-                  <Entrada type='email' value={v("correo")} onChange={set("correo")} />
+                <Campo etiqueta='Correo electrónico' error={errores.correo ? "Escriba un correo válido, por ejemplo nombre@empresa.com." : undefined}>
+                  <Entrada type='email' maxLength={150} value={v("correo")} onChange={set("correo")} aria-invalid={errores.correo || undefined} />
                 </Campo>
                 <Campo etiqueta='¿Posee vivienda?' requerido={!externo} error={err("vivienda")}>
                   <Selector value={v("vivienda")} onChange={set("vivienda")} opciones={["Sí", "No"]} vacio='Seleccione…' />
@@ -275,10 +332,10 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                     <Selector value={v("tipoEmpleado")} onChange={set("tipoEmpleado")} opciones={["Planta", "Externo", "Aprendiz"]} />
                   </Campo>
                   <Campo etiqueta='Empresa' requerido={!externo} error={err("empresa")}>
-                    <Selector value={v("empresa")} onChange={set("empresa")} opciones={["Comfenalco Quindío"]} />
+                    <Selector value={v("empresa")} onChange={set("empresa")} opciones={["Comfenalco Quindío"]} vacio='Seleccione…' />
                   </Campo>
-                  <Campo etiqueta='Ciudad donde labora'>
-                    <Selector value={v("ciudadLabora")} onChange={set("ciudadLabora")} opciones={CIUDADES} vacio='Seleccione…' />
+                  <Campo etiqueta='Ciudad donde labora' error={err("ciudadLabora")}>
+                    <SelectorUbicacion etiqueta='Ciudad donde labora' departamentos={departamentos} {...ubicacion("deptoLabora", "ciudadLabora")} />
                   </Campo>
                   <Campo etiqueta='Unidad / departamento' requerido={!externo} error={err("unidad")}>
                     <Selector value={v("unidad")} onChange={set("unidad")} opciones={UNIDADES} vacio='Seleccione…' />
@@ -309,9 +366,6 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                       <Campo etiqueta='Plan de cuentas (PUC) que aplica' requerido error={err("puc")}>
                         <Selector value={v("puc")} onChange={set("puc")} opciones={catalogos.planesCuenta} vacio='Seleccione…' />
                       </Campo>
-                      <Campo etiqueta='Motivo de contratación'>
-                        <Selector value={v("motivo")} onChange={set("motivo")} opciones={["Vacante nueva", "Reemplazo por retiro", "Reemplazo por licencia"]} vacio='Seleccione…' />
-                      </Campo>
                     </>
                   ) : null}
                 </Formulario>
@@ -329,6 +383,9 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                       </Campo>
                       <Campo etiqueta='Salario' requerido error={err("extSalario")}>
                         <Entrada type='number' min={0} value={v("extSalario")} onChange={set("extSalario")} />
+                      </Campo>
+                      <Campo etiqueta='Motivo de contratación' className='sm:col-span-2 lg:col-span-3'>
+                        <Entrada value={v("motivo")} onChange={set("motivo")} />
                       </Campo>
                     </Formulario>
                   </>
@@ -356,7 +413,7 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                       <Selector value={v("cesantias")} onChange={set("cesantias")} opciones={CESANTIAS} vacio='Seleccione…' />
                     </Campo>
                     <Campo etiqueta='Caja de compensación' requerido error={err("caja")}>
-                      <Selector value={v("caja")} onChange={set("caja")} opciones={CAJAS} />
+                      <Selector value={v("caja")} onChange={set("caja")} opciones={CAJAS} vacio='Seleccione…' />
                     </Campo>
                     <Campo etiqueta='ARL' requerido error={err("arl")}>
                       <Selector value={v("arl")} onChange={set("arl")} opciones={ARL} vacio='Seleccione…' />
@@ -409,8 +466,8 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                   <p className='text-sm font-semibold text-foreground'>Crédito en puntos de venta</p>
                   <p className='text-xs text-muted-foreground'>Cupo de crédito del empleado en los puntos de venta de la caja.</p>
                   <Formulario columnas={2} className='mt-3'>
-                    <Campo etiqueta='Capacidad calculada por el sistema'>
-                      <Entrada readOnly value={cop(Math.round((Number(v("extSalario")) || salarioMin * 2) * 0.15))} />
+                    <Campo etiqueta='Capacidad calculada por el sistema' ayuda={empleado && capacidad !== null ? "Disponible hoy, descontado lo consumido en el periodo." : undefined}>
+                      <Entrada readOnly value={!empleado ? "Se calcula al guardar" : capacidad === null ? "No disponible" : cop(capacidad)} />
                     </Campo>
                     <Campo etiqueta='Capacidad manual' ayuda='Si se diligencia, reemplaza la calculada.'>
                       <Entrada type='number' min={0} value={v("capacidadManual")} onChange={set("capacidadManual")} />
@@ -419,14 +476,7 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
                 </div>
               </div>
             ) : (
-              <div className='grid gap-5 md:grid-cols-[12rem_1fr]'>
-                <button
-                  type='button'
-                  onClick={() => notificar("Seleccione la foto del empleado (datos de ejemplo).")}
-                  className='focus-ring flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/40 text-sm text-muted-foreground hover:border-primary/40 hover:text-foreground'>
-                  <HiOutlineCamera className='h-8 w-8' aria-hidden='true' />
-                  Subir foto
-                </button>
+              <div>
                 <div className='flex flex-col gap-3 text-sm'>
                   <p className='font-medium text-foreground'>Revise antes de guardar</p>
                   <dl className='grid gap-x-6 gap-y-2 sm:grid-cols-2'>
@@ -452,10 +502,7 @@ export function FormEmpleado({ demo = true, empleado, catalogos }: { demo?: bool
             )}
           </Tarjeta>
 
-          <div className='sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/95 px-4 py-3 shadow-[var(--shadow-sm)] backdrop-blur'>
-            <Boton variante='fantasma' onClick={() => notificar("Borrador guardado.")}>
-              Guardar borrador
-            </Boton>
+          <div className='sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-border bg-card/95 px-4 py-3 shadow-[var(--shadow-sm)] backdrop-blur'>
             <div className='flex gap-2'>
               <Boton icono={HiOutlineArrowLeft} disabled={paso === 0} onClick={() => setPaso(paso - 1)}>
                 Anterior

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineArrowDownTray, HiOutlineMagnifyingGlass } from "react-icons/hi2";
-import { Aviso, Boton, Campo, GrillaKpi, Kpi, MESES, Pagina, Selector, Tarjeta, num } from "@/components/perseo";
+import { Aviso, Boton, Campo, GrillaKpi, Kpi, MESES, Pagina, Selector, Tarjeta, num, Indicacion } from "@/components/perseo";
 import { planoEmbargosServerAction } from "@/app/[locale]/(protected)/archivos/embargos/actions";
 import { descargarBase64 } from "@/modules/shared/utils/descarga";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
@@ -44,6 +44,11 @@ export function EmbargosPlanoManager({ demo = true }: { demo?: boolean }) {
           ) : null}
         </div>
       </Tarjeta>
+      {plano || ocupado ? null : (
+        <Indicacion titulo='Consulte un periodo' className='mt-4'>
+          Elija el año y el mes y pulse Consultar para ver el plano y descargarlo.
+        </Indicacion>
+      )}
       {plano ? (
         <>
           <div className='mt-4'>

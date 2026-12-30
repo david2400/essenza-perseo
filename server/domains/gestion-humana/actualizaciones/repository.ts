@@ -4,6 +4,7 @@ import { ACTUALIZACIONES, ESTUDIOS_PENDIENTES, propuestaDemo } from "@/server/de
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { ServerApiError } from "@/server/lib/types";
+import { nombreEstadoCivil } from "../empleados/identidad-catalogos";
 import { empleadoRepository } from "../empleados/repository";
 import type { IEmpleado } from "../empleados/types";
 import { actualizacionPerseo as api } from "./perseo";
@@ -75,7 +76,7 @@ export const actualizacionRepository = {
       cedula,
       nombre: actual?.nombre ?? [propuesta.first_name, propuesta.first_last_name].map(txt).join(" "),
       fecha: txt(propuesta.modified_at),
-      cambios: comparar(propuesta, actual),
+      cambios: comparar({ ...propuesta, marital_status: await nombreEstadoCivil(propuesta.marital_status) }, actual),
     };
   },
   async marcarAplicada(id: number): Promise<void> {

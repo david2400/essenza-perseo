@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineMagnifyingGlass } from "react-icons/hi2";
-import { Boton, Campo, CeldaPie, Entrada, GrillaKpi, Kpi, Pill, Tabla, Tarjeta, cop, fecha, notificar, num, type Columna } from "@/components/perseo";
+import { Boton, Campo, CeldaPie, Entrada, GrillaKpi, Kpi, Pill, Tabla, Tarjeta, cop, fecha, notificar, num, type Columna, Indicacion } from "@/components/perseo";
 import { reporteCarteraIcServerAction } from "@/app/[locale]/(protected)/nomina/incapacidades/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IFilaReporteIc, IReporteCarteraIc } from "../models/incapacidad.interface";
@@ -61,6 +61,11 @@ export function ReporteCartera() {
           </Boton>
         </div>
       </Tarjeta>
+      {datos || ocupado ? null : (
+        <Indicacion titulo='Consulte la cartera'>
+          Elija el rango de fechas y pulse Buscar.
+        </Indicacion>
+      )}
       {datos ? (
         <>
           <GrillaKpi columnas={3}>

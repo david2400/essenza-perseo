@@ -69,6 +69,11 @@
   --warning: 36 92% 45%;
   --warning-foreground: 30 45% 14%;
   --info: 199 80% 42%;
+  /* Texto de estados sobre su propio fondo tenue: contraste AA (4.5:1) también en etiquetas pequeñas. */
+  --success-text: 152 60% 25%;
+  --warning-text: 30 80% 30%;
+  --destructive-text: 0 72% 42%;
+  --info-text: 199 80% 28%;
   --radius: 0.625rem;
   --sidebar-width: 16rem;
   --shadow-xs: 0 1px 2px 0 hsl(222 24% 14% / 0.05);
@@ -105,6 +110,10 @@
   --warning: 38 86% 56%;
   --warning-foreground: 30 45% 12%;
   --info: 199 80% 58%;
+  --success-text: 152 50% 56%;
+  --warning-text: 38 86% 60%;
+  --destructive-text: 0 82% 70%;
+  --info-text: 199 80% 62%;
   --shadow-xs: 0 1px 2px 0 hsl(0 0% 0% / 0.3);
   --shadow-sm: 0 1px 3px 0 hsl(0 0% 0% / 0.35);
   --shadow-md: 0 8px 24px -8px hsl(0 0% 0% / 0.5);
@@ -159,6 +168,11 @@
   --color-warning-foreground: hsl(var(--warning-foreground));
 
   --color-info: hsl(var(--info));
+
+  --color-success-text: hsl(var(--success-text));
+  --color-warning-text: hsl(var(--warning-text));
+  --color-destructive-text: hsl(var(--destructive-text));
+  --color-info-text: hsl(var(--info-text));
 
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
@@ -491,4 +505,21 @@ td {
 }
 .focus-ring:focus-visible {
   box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring) / 0.55);
+}
+
+/* Flecha de las listas desplegables (Selector). */
+.selector-flecha {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%236b7280'%3E%3Cpath d='M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z'/%3E%3C/svg%3E");
+  background-position: right 0.6rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+}
+
+/* Con el dedo, las casillas miden al menos 24 px (WCAG 2.5.8). Va fuera de las capas para ganar a h-4/w-4. */
+@media (pointer: coarse) {
+  input[type="checkbox"] {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+  }
 }

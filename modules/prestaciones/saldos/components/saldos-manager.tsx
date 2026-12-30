@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineCalculator, HiOutlineCheck, HiOutlineListBullet } from "react-icons/hi2";
-import { Aviso, Boton, BotonIcono, Campo, Confirmar, Datos, Entrada, GrillaKpi, Kpi, Pagina, PanelLateral, PestanaContenido, Pestanas, Pill, Selector, Tabla, Tarjeta, cop, fecha, num, type Columna, type Tono } from "@/components/perseo";
+import { Aviso, Boton, BotonIcono, Campo, Confirmar, Datos, Entrada, GrillaKpi, Kpi, Pagina, PanelLateral, PestanaContenido, Pestanas, Pill, Selector, Tabla, Tarjeta, cop, fecha, num, type Columna, type Tono, Indicacion } from "@/components/perseo";
 import {
   compensacionVacacionesServerAction,
   consolidarCesantiasServerAction,
@@ -18,6 +18,7 @@ import {
 import { BuscadorEmpleado } from "@/modules/shared/components/buscador-empleado";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IEmpleadoSaldo, IMovimientoSaldo, IPrimaLiquidada, ISaldoCesantias, ISaldosContrato } from "../models/saldos.interface";
+import { hoyColombia } from "@/components/perseo/formato";
 
 const ESTADO_CES: Record<string, { texto: string; tono: Tono }> = {
   ABIERTO: { texto: "Acumulando", tono: "advertencia" },
@@ -35,7 +36,7 @@ const MOVIMIENTO: Record<string, string> = {
   DISFRUTE: "Disfrute",
   COMPENSACION_DINERO: "Compensación en dinero",
 };
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = hoyColombia;
 type Accion = { titulo: string; mensaje: string; ejecutar: () => Promise<unknown | null> } | null;
 
 /** Saldos de prestaciones por contrato que acumula el motor de nómina (prima, cesantías, vacaciones, indemnización). */
@@ -71,6 +72,11 @@ export function SaldosManager({ demo = true, empleados }: { demo?: boolean; empl
           />
         </div>
       </Tarjeta>
+      {empleado ? null : (
+        <Indicacion titulo='Seleccione un funcionario'>
+          Busque por cédula o nombre para ver los saldos de su contrato vigente.
+        </Indicacion>
+      )}
       {datos ? (
         <>
           <GrillaKpi columnas={4}>

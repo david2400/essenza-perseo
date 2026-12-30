@@ -37,10 +37,10 @@ export function SeleccionMultiple({
       <div className='absolute z-30 mt-1 w-full min-w-[16rem] rounded-md border bg-popover p-2 shadow-lg'>
         {buscar ? <Entrada placeholder='Buscar' value={texto} onChange={(e) => setTexto(e.target.value)} className='mb-2 h-8' aria-label='Buscar opción' /> : null}
         <div className='mb-1 flex gap-3 border-b pb-1 text-xs'>
-          <button type='button' className='text-primary hover:underline' onClick={() => alCambiar(opciones.map((o) => o.valor))}>
+          <button type='button' className='min-h-6 text-primary hover:underline pointer-coarse:min-h-11' onClick={() => alCambiar(opciones.map((o) => o.valor))}>
             Seleccionar todos
           </button>
-          <button type='button' className='text-muted-foreground hover:underline' onClick={() => alCambiar([])}>
+          <button type='button' className='min-h-6 text-muted-foreground hover:underline pointer-coarse:min-h-11' onClick={() => alCambiar([])}>
             Quitar todos
           </button>
         </div>

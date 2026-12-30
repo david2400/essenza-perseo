@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import { HiOutlineArrowUturnLeft, HiOutlineCheck, HiOutlinePencilSquare, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi2";
-import { Boton, BotonIcono, Campo, Entrada, Pagina, PanelLateral, PestanaContenido, Pestanas, Tabla, Tarjeta, cop, fecha, type Columna } from "@/components/perseo";
+import { Boton, BotonIcono, Campo, Entrada, Pagina, PanelLateral, PestanaContenido, Pestanas, Tabla, Tarjeta, cop, fecha, notificar, type Columna } from "@/components/perseo";
 import { guardarParametroViaticoServerAction, listarViaticosServerAction, voboViaticoServerAction } from "@/app/[locale]/(protected)/servicios/viaticos/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
-import { NombreUbicacion } from "./ubicacion";
+import { NombreUbicacion, SelectorUbicacion } from "./ubicacion";
 import { VoBos } from "./vobos";
 import type { IParametroViatico, IResumenViatico, IUbicacion, IVoBosViatico, TipoVoBoViatico } from "../models/viaticos.interface";
 
@@ -24,6 +24,9 @@ const MONTOS: [keyof IParametroViatico, string][] = [
   ["transporteAereo", "Traslado aeropuerto"],
   ["recorridoPromedio", "Recorrido promedio"],
 ];
+/** Las tarifas guardan el código sin ceros a la izquierda, como el PHP ("5", "1"). */
+const aCodigo = (v: number | null) => (v == null ? "" : String(v));
+const deCodigo = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? null : Number(v));
 const vacio = (jerarquia: number): IParametroViatico => ({
   id: null, jerarquia, alojamiento: 0, representacion: 0, transporteTerminal: 0, transporteAereo: 0, recorridoPromedio: 0, desayuno: 0, almuerzo: 0, cena: 0, tarifasRuta: [],
 });
@@ -47,6 +50,7 @@ export function AutorizacionViaticosManager({ demo = true, inicial, parametros: 
   };
   const guardar = async () => {
     if (!edicion) return;
+    if (edicion.tarifasRuta.some((r) => !r.departamento.trim() || !r.ciudad.trim())) return notificar("Elija el departamento y el municipio de cada tarifa de recorrido, o quite la fila.", "error");
     const r = await ejecutarAccion(() => guardarParametroViaticoServerAction(edicion), "Parámetros guardados.");
     if (r) (setParametros(r), setEdicion(null));
   };
@@ -141,12 +145,15 @@ export function AutorizacionViaticosManager({ demo = true, inicial, parametros: 
                 </Boton>
               </div>
               {edicion.tarifasRuta.map((r, i) => (
-                <div key={i} className='grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2'>
-                  <Campo etiqueta='Cód. depto.'>
-                    <Entrada value={r.departamento} onChange={(e) => set({ tarifasRuta: edicion.tarifasRuta.map((x, j) => (j === i ? { ...x, departamento: e.target.value } : x)) })} />
-                  </Campo>
-                  <Campo etiqueta='Cód. municipio'>
-                    <Entrada value={r.ciudad} onChange={(e) => set({ tarifasRuta: edicion.tarifasRuta.map((x, j) => (j === i ? { ...x, ciudad: e.target.value } : x)) })} />
+                <div key={i} className='grid grid-cols-[1fr_auto] items-end sm:grid-cols-[1fr_9rem_auto] gap-2'>
+                  <Campo etiqueta='Ciudad' className='col-span-2 sm:col-span-1'>
+                    <SelectorUbicacion
+                      etiqueta={`Tarifa ${i + 1}`}
+                      departamentos={departamentos}
+                      departamento={deCodigo(r.departamento)}
+                      ciudad={deCodigo(r.ciudad)}
+                      alCambiar={(d, c) => set({ tarifasRuta: edicion.tarifasRuta.map((x, j) => (j === i ? { ...x, departamento: aCodigo(d), ciudad: aCodigo(c) } : x)) })}
+                    />
                   </Campo>
                   <Campo etiqueta='Valor'>
                     <Entrada inputMode='numeric' value={r.valor || ""} onChange={(e) => set({ tarifasRuta: edicion.tarifasRuta.map((x, j) => (j === i ? { ...x, valor: Number(e.target.value.replace(/\D/g, "")) || 0 } : x)) })} />

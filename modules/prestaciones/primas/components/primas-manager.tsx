@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { HiOutlineCog6Tooth } from "react-icons/hi2";
-import { Boton, CeldaPie, Confirmar, GrillaKpi, Kpi, Pagina, Persona, PestanaContenido, Pestanas, Tabla, Tarjeta, cop, fecha, num, type Columna } from "@/components/perseo";
+import { Boton, CeldaPie, Confirmar, GrillaKpi, Kpi, Pagina, Persona, PestanaContenido, Pestanas, Tabla, Tarjeta, cop, fecha, num, type Columna, Indicacion } from "@/components/perseo";
 import { generarPrimasServerAction } from "@/app/[locale]/(protected)/prestaciones/primas/actions";
 import { listadoPrestacionServerAction, pendientesPrimaServerAction, resultadoPrimasServerAction } from "@/app/[locale]/(protected)/prestaciones/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
@@ -142,6 +142,11 @@ export function PrimasManager({ demo = true, unidades }: { demo?: boolean; unida
                 alConsultar={consultar}
               />
             </Tarjeta>
+            {(resultado && filtro) || ocupado ? null : (
+              <Indicacion titulo='Consulte la prima'>
+                Elija el año, el semestre, la unidad y la fuente y pulse Consultar para ver los resultados.
+              </Indicacion>
+            )}
             {resultado && filtro ? (
               <>
                 <GrillaKpi columnas={3}>
