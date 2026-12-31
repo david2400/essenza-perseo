@@ -49,6 +49,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: "Actualización de datos", href: "/gestion-humana/actualizacion-datos" },
       { label: "Retiros", href: "/gestion-humana/retiros" },
       { label: "Inhabilidades", href: "/gestion-humana/inhabilidades" },
+      { label: "Periodos de aprendices", href: "/gestion-humana/aprendices" },
     ],
   },
   {
@@ -59,7 +60,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: "Estructura organizacional", href: "/organizacion/estructura" },
       { label: "Tipos de contrato", href: "/organizacion/tipos-contrato" },
       { label: "Jornadas", href: "/organizacion/jornadas" },
-      { label: "Servicios clínica", href: "/organizacion/servicios-clinica" },
+      { label: "Servicios de la organización", href: "/organizacion/servicios-clinica" },
     ],
   },
   {
@@ -172,9 +173,10 @@ export const NAV_ITEMS: NavItem[] = [
       { label: "Nómina", href: "/informes/nomina" },
       { label: "Funcionarios (005A)", href: "/informes/funcionarios" },
       { label: "Suplementarios", href: "/informes/suplementarios" },
+      { label: "Programación vs. ejecución de horas", href: "/informes/horas-ejecucion" },
       { label: "Incapacidades", href: "/informes/incapacidades" },
       { label: "Vacaciones por funcionario", href: "/informes/vacaciones" },
-      { label: "Retención y certificados", href: "/informes/retencion" },
+      { label: "Certificado de ingresos y retenciones", href: "/informes/retencion" },
     ],
   },
   {

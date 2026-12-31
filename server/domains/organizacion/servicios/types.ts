@@ -1,14 +1,17 @@
 /** @format */
 
-/** Personal asignado a un servicio de la clínica (ServiciosClinica del PHP). */
+/** Servicio de la organización (ServiciosClinica del PHP, organization_service en Perseo). */
+export interface IServicioOrganizacion {
+  id: number;
+  nombre: string;
+  activo: boolean;
+}
+
+/** Asignación activa de un empleado a un servicio (EmpleadosServicios). Un empleado tiene un solo servicio. */
 export interface IAsignacionServicio {
   id: number;
-  servicio: string;
   empleadoId: number;
   cedula: string;
-  nombre: string;
-  cargo: string;
-  estado: "A" | "I";
-  fechaAdicion: string;
-  usuario: string;
+  servicioId: number;
+  servicio: string;
 }

@@ -1,1 +1,1 @@
-export type { IAsignacionServicio } from "@/server/domains/organizacion/servicios/types";
+export type { IAsignacionServicio, IServicioOrganizacion } from "@/server/domains/organizacion/servicios/types";

@@ -1,5 +1,7 @@
 "use server";
 
+import { simularLiquidacion, type ISimulacionLiquidacion } from "./simulacion";
+
 import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
 import { liquidacionRepository } from "./repository";
@@ -24,6 +26,14 @@ export async function detalleLiquidacionAction(contratoId: number): Promise<Acti
 export async function simularLiquidacionAction(f: ISimulacionForm): Promise<ActionResult<ISimulacion>> {
   try {
     return { success: true, data: await liquidacionRepository.simular(f) };
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+export async function simularIndemnizacionAction(empleadoId: number, fecha: string): Promise<ActionResult<ISimulacionLiquidacion>> {
+  try {
+    return { success: true, data: await simularLiquidacion(empleadoId, fecha) };
   } catch (error) {
     return handleError(error);
   }

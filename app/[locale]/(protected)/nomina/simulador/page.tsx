@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { ErrorCarga } from "@/modules/shared";
+import { modoDemo } from "@/server/lib/fuente-datos";
 import { getEmpleadosResumen, type IEmpleadoResumen, recortarEmpleados, CAMPOS_SELECTOR } from "@/server/domains/gestion-humana/empleados";
 import { SimuladorManager } from "@/modules/nomina/simulador";
 
@@ -16,5 +17,5 @@ export default async function SimuladorPage() {
     unstable_rethrow(e);
     return <ErrorCarga recurso="los empleados" detalle={(e as Error).message} />;
   }
-  return <SimuladorManager empleados={recortarEmpleados(empleados.filter((e) => e.estado === "Activo"), CAMPOS_SELECTOR)} />;
+  return <SimuladorManager demo={modoDemo()} empleados={recortarEmpleados(empleados.filter((e) => e.estado === "Activo"), CAMPOS_SELECTOR)} />;
 }
