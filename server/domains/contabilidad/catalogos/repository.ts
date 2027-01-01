@@ -4,7 +4,7 @@ import { ACTIVOS } from "@/server/demo/base";
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { ServerApiError } from "@/server/lib/types";
 import { catalogoContablePerseo } from "./perseo";
-import { TIPOS_DISTRIBUCION, type ICentroContable, type IConceptoContable, type IDistribucion, type IGrupoConceptos, type IGrupoConceptosDetalle, type INuevaDistribucion } from "./types";
+import { TIPOS_DISTRIBUCION, type ICentroContable, type IConceptoContable, type IDistribucion, type IFilaPlan, type IGrupoConceptos, type IGrupoConceptosDetalle, type ILineaPlan, type INuevaDistribucion, type IPlanCuentas, type IPlanCuentasDetalle, type IPlanCuentasForm } from "./types";
 
 const mal = (m: string, status = 400) => new ServerApiError({ message: m, status });
 
@@ -23,6 +23,33 @@ let distribucionesDemo: IDistribucion[] = ACTIVOS.slice(0, 6).map((e, i) => ({
   centro: "", subcentro: "", frecuencia: "I", anio: null, mes: null,
   detalle: i % 3 === 0 ? [{ centro: "010", subcentro: "1001", porcentaje: 60, plan: null }, { centro: "010", subcentro: "1002", porcentaje: 40, plan: null }] : [{ centro: "020", subcentro: "2001", porcentaje: 100, plan: null }],
 }));
+
+const FILAS_DEMO: IFilaPlan[] = [
+  ...gruposDemo.map((g) => ({ grupoId: g.codigo, abreviado: "", nombre: g.nombre })),
+  { grupoId: 101, abreviado: "SAL", nombre: "Aporte salud empleado" },
+];
+let planesDemo: IPlanCuentasDetalle[] = [
+  { codigo: 1, nombre: "Administración", lineas: [{ grupoId: 1, abreviado: "", cuenta: "510506", naturaleza: "D", centro: "010", subcentro: "1001", contrapartida: "250505", centroContrapartida: "", subcentroContrapartida: "" }] },
+];
+
+/** Reglas de AccountingPlanService (perseo) que se pueden avisar antes de enviar. Las filas sin cuenta no se guardan. */
+function planValido(d: IPlanCuentasForm): IPlanCuentasForm {
+  const nombre = d.nombre.trim();
+  if (!nombre || nombre.length > 50) throw mal("El nombre del plan es obligatorio y de máximo 50 caracteres");
+  const t = (v: string) => v.trim();
+  const lineas = d.lineas
+    .map((l): ILineaPlan => ({
+      ...l,
+      cuenta: t(l.cuenta), centro: t(l.centro), subcentro: t(l.subcentro), contrapartida: t(l.contrapartida),
+      centroContrapartida: t(l.centroContrapartida), subcentroContrapartida: t(l.subcentroContrapartida),
+    }))
+    .filter((l) => l.cuenta);
+  for (const l of lineas) {
+    for (const v of [l.centroContrapartida, l.subcentroContrapartida])
+      if (v && !/^\d{1,9}$/.test(v)) throw mal(`Cuenta ${l.cuenta}: el centro y el subcentro de la contrapartida deben ser números`);
+  }
+  return { nombre, lineas };
+}
 
 const nombreGrupo = (nombre: string) => {
   const t = nombre.trim();
@@ -50,6 +77,30 @@ function validarDistribucion(d: INuevaDistribucion) {
 }
 
 export const catalogoContableRepository = {
+  async planes(): Promise<IPlanCuentas[]> {
+    return modoDemo() ? planesDemo.map(({ codigo, nombre }) => ({ codigo, nombre })) : catalogoContablePerseo.planes();
+  },
+  async filasPlan(): Promise<IFilaPlan[]> {
+    return modoDemo() ? FILAS_DEMO : catalogoContablePerseo.filasPlan();
+  },
+  async plan(codigo: number): Promise<IPlanCuentasDetalle> {
+    if (!modoDemo()) return catalogoContablePerseo.plan(codigo);
+    const p = planesDemo.find((x) => x.codigo === codigo);
+    if (!p) throw mal(`Plan de cuentas ${codigo} no existe`, 404);
+    return p;
+  },
+  async guardarPlan(codigo: number | null, datos: IPlanCuentasForm): Promise<IPlanCuentas> {
+    const d = planValido(datos);
+    if (!modoDemo()) return catalogoContablePerseo.guardarPlan(codigo, d);
+    const id = codigo ?? Math.max(0, ...planesDemo.map((p) => p.codigo)) + 1;
+    planesDemo = [...planesDemo.filter((p) => p.codigo !== id), { codigo: id, ...d }];
+    return { codigo: id, nombre: d.nombre };
+  },
+  async inactivarPlan(codigo: number): Promise<IPlanCuentas[]> {
+    if (modoDemo()) planesDemo = planesDemo.filter((p) => p.codigo !== codigo);
+    else await catalogoContablePerseo.inactivarPlan(codigo);
+    return catalogoContableRepository.planes();
+  },
   async grupos(): Promise<IGrupoConceptos[]> {
     const xs = modoDemo() ? gruposDemo.map(({ conceptos: _c, ...g }) => g) : await catalogoContablePerseo.grupos();
     return [...xs].sort((a, b) => a.codigo - b.codigo);

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlineNoSymbol, HiOutlinePencilSquare, HiOutlinePlus, HiOutlineArrowPath, HiCheck, HiMinus } from "react-icons/hi2";
+import { HiOutlineNoSymbol, HiOutlinePencilSquare, HiOutlinePlus, HiOutlineArrowPath, HiOutlineEye, HiCheck, HiMinus } from "react-icons/hi2";
 import { cop, num } from "./formato";
 import { Tabla, type Columna } from "./tabla";
 import { Aviso, Boton, BotonIcono, Campo, Entrada, Selector, AreaTexto, Estado, Formulario, type Opcion } from "./ui";
@@ -18,11 +18,13 @@ export interface CampoCatalogo {
   ayuda?: string;
   /** Ocupa toda la fila del formulario. */
   completo?: boolean;
-  soloLectura?: boolean;
+  soloLectura?: boolean | ((r: Registro) => boolean);
+  /** Si devuelve `false`, el campo no se muestra ni se valida (por ejemplo, según el tipo elegido). */
+  visible?: (r: Registro) => boolean;
   /** Control propio en lugar del que corresponde a `tipo` (por ejemplo, un buscador de empleados). */
-  control?: (p: { id: string; valor: Registro[string]; alCambiar: (v: Registro[string]) => void; invalido?: boolean }) => React.ReactNode;
+  control?: (p: { id: string; valor: Registro[string]; alCambiar: (v: Registro[string]) => void; invalido?: boolean; registro: Registro }) => React.ReactNode;
   /** Mensaje de error del valor, o `undefined` si es válido. */
-  validar?: (v: Registro[string]) => string | undefined;
+  validar?: (v: Registro[string], r: Registro) => string | undefined;
 }
 
 export type AccionCatalogo = "crear" | "editar" | "inactivar" | "activar";
@@ -44,6 +46,8 @@ export interface CatalogoProps {
   /** Acciones que el servidor aún no admite: no se ofrecen, y `nota` explica por qué. */
   sin?: AccionCatalogo[];
   nota?: string;
+  /** Registros que el servidor no deja cambiar: se abren para consulta, sin Guardar ni Inactivar. */
+  soloConsulta?: (r: Registro) => boolean;
   /** Columnas del formulario del panel. */
   columnasForm?: 1 | 2;
   /**
@@ -81,6 +85,7 @@ export function Catalogo({
   barra,
   sin = [],
   nota,
+  soloConsulta,
   columnasForm = 1,
   alGuardar,
   alCambiarEstado,
@@ -101,12 +106,16 @@ export function Catalogo({
   const [guardando, setGuardando] = React.useState(false);
   const [avisoRepetido, setAvisoRepetido] = React.useState(false);
 
+  const consulta = panel.registro !== null && (soloConsulta?.(panel.registro) ?? false);
+  const visibles = campos.filter((c) => c.visible?.(borrador) ?? true);
+
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (consulta) return;
     const err: Record<string, string> = {};
-    campos.forEach((c) => {
+    visibles.forEach((c) => {
       if (c.requerido && (borrador[c.id] === undefined || borrador[c.id] === "")) err[c.id] = "Campo obligatorio.";
-      const invalido = c.validar?.(borrador[c.id]);
+      const invalido = c.validar?.(borrador[c.id], borrador);
       if (invalido) err[c.id] = invalido;
     });
     setErrores(err);
@@ -164,7 +173,9 @@ export function Catalogo({
       titulo: <span className='sr-only'>Acciones</span>,
       alinear: "der" as const,
       ordenable: false,
-      celda: (r: Registro) => (
+      celda: (r: Registro) => soloConsulta?.(r) ? (
+        <BotonIcono icono={HiOutlineEye} etiqueta='Consultar' onClick={() => abrir(r)} />
+      ) : (
         <span className='inline-flex gap-0.5'>
           {puede("editar") ? <BotonIcono icono={HiOutlinePencilSquare} etiqueta='Editar' onClick={() => abrir(r)} /> : null}
           {tieneEstado && r[estadoCampo] === "A" && puede("inactivar") ? <BotonIcono icono={HiOutlineNoSymbol} etiqueta='Inactivar' tono='peligro' onClick={() => setPorInactivar(r)} /> : null}
@@ -206,24 +217,25 @@ export function Catalogo({
       <PanelLateral
         abierto={panel.abierto}
         alCambiar={panel.alCambiar}
-        titulo={panel.registro ? `Editar ${singular}` : tituloNuevo(singular)}
+        titulo={consulta ? `Consultar ${singular}` : panel.registro ? `Editar ${singular}` : tituloNuevo(singular)}
         ancho={columnasForm === 2 ? "lg" : "md"}
-        pie={
+        pie={consulta ? <Boton onClick={() => panel.alCambiar(false)}>Cerrar</Boton> : (
           <>
             <Boton onClick={() => panel.alCambiar(false)}>Cancelar</Boton>
             <Boton variante='primario' type='submit' form='form-catalogo' disabled={guardando}>
               Guardar
             </Boton>
           </>
-        }>
+        )}>
         <form id='form-catalogo' onSubmit={guardar} noValidate>
+          <fieldset disabled={consulta} className='contents'>
           <Formulario columnas={columnasForm}>
-            {campos.map((c) => {
+            {visibles.map((c) => {
               const v = borrador[c.id];
               const id = `cat-${c.id}`;
-              const comun = { id, "aria-invalid": errores[c.id] ? true : undefined, disabled: c.soloLectura };
+              const comun = { id, "aria-invalid": errores[c.id] ? true : undefined, disabled: typeof c.soloLectura === "function" ? c.soloLectura(borrador) : c.soloLectura };
               let control: React.ReactNode;
-              if (c.control) control = c.control({ id, valor: v, alCambiar: (x) => set(c.id, x), invalido: !!errores[c.id] });
+              if (c.control) control = c.control({ id, valor: v, alCambiar: (x) => set(c.id, x), invalido: !!errores[c.id], registro: borrador });
               else switch (c.tipo) {
                 case "select":
                   control = <Selector {...comun} opciones={c.opciones ?? []} vacio='Seleccione…' value={String(v ?? "")} onChange={(e) => set(c.id, e.target.value)} />;
@@ -261,6 +273,7 @@ export function Catalogo({
               );
             })}
           </Formulario>
+          </fieldset>
         </form>
       </PanelLateral>
       <Confirmar

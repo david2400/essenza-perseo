@@ -3,6 +3,7 @@
 import * as React from "react";
 import { BiSearch } from "react-icons/bi";
 import { cn } from "@repo/ui/utils";
+import { puedeSalir } from "@/modules/shared/components/aviso-sin-guardar";
 import { useRouter } from "@/shared/i18n/routing";
 import { NAV_ITEMS } from "@/shared/navegacion";
 import { normalizar } from "@/components/perseo/formato";
@@ -151,7 +152,8 @@ export function Buscador({ className }: { className?: string }) {
 
   const ir = (o: Opcion | undefined) => {
     if (!o) return;
-    router.push(o.href);
+    const abrir = () => router.push(o.href);
+    if (puedeSalir(abrir)) abrir();
     setTexto("");
     setAbierto(false);
     input.current?.blur();

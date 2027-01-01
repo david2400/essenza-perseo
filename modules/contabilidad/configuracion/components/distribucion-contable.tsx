@@ -155,7 +155,9 @@ export function DistribucionContable({ inicial, conceptos, centros, empleados }:
                     <th className='px-2 py-2 font-medium'>Subcentro</th>
                     <th className='px-2 py-2 font-medium'>%</th>
                     <th className='px-2 py-2 font-medium'>Plan</th>
-                    <th />
+                    <th>
+                      <span className='sr-only'>Acciones</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className='divide-y divide-border'>

@@ -23,6 +23,7 @@ export function PeriodosManager({ demo = true, initialData, nombres = {} }: { de
   const [previa, setPrevia] = React.useState<IResultadoCalculo[] | null>(null);
   const [detalle, setDetalle] = React.useState<IResultadoCalculo | null>(null);
   const [calculando, setCalculando] = React.useState(false);
+  const [avanzando, setAvanzando] = React.useState(false);
   const [filas, setFilas] = React.useState(initialData);
   const [selId, setSelId] = React.useState<number | null>(initialData[0]?.id ?? null);
   const [estado, setEstado] = React.useState("");
@@ -31,8 +32,10 @@ export function PeriodosManager({ demo = true, initialData, nombres = {} }: { de
   const actualizar = (p: IPeriodo) => setFilas((fs) => fs.map((x) => (x.id === p.id ? p : x)));
 
   const avanzar = async () => {
-    if (!sel) return;
+    if (!sel || avanzando) return;
+    setAvanzando(true);
     const r = await ejecutarAccion(() => avanzarPeriodoServerAction(sel.id), `Periodo ${sel.nombre}: ${ACCION_PERIODO[sel.estado]?.toLowerCase()} realizado.`);
+    setAvanzando(false);
     if (r) actualizar(r);
   };
 
@@ -80,8 +83,8 @@ export function PeriodosManager({ demo = true, initialData, nombres = {} }: { de
                 </Boton>
               ) : null}
               {ACCION_PERIODO[sel.estado] ? (
-                <Boton variante='primario' icono={HiOutlineArrowRight} onClick={avanzar}>
-                  {ACCION_PERIODO[sel.estado]}
+                <Boton variante='primario' icono={HiOutlineArrowRight} disabled={avanzando} aria-busy={avanzando} onClick={avanzar}>
+                  {avanzando ? "Procesando…" : ACCION_PERIODO[sel.estado]}
                 </Boton>
               ) : null}
             </>

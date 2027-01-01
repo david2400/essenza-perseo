@@ -92,7 +92,9 @@ export function InventarioDotacionManager({ demo = true, saldos: s0, articulos, 
                     <th className='px-3 py-2 text-right font-medium'>Valor unitario</th>
                     <th className='px-3 py-2 text-right font-medium'>IVA %</th>
                     <th className='px-3 py-2 text-right font-medium'>Valor total</th>
-                    <th className='w-10' />
+                    <th className='w-10'>
+                      <span className='sr-only'>Acciones</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className='divide-y divide-border'>

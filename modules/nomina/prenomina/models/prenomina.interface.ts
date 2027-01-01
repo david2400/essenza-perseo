@@ -1,1 +1,1 @@
-export type { IPrenominaFila, IDetalleNomina } from "@/server/domains/nomina/prenomina/types";
+export type { IPrenominaFila, IDetalleNomina, IFiltroPrenomina, IExcluidoPrenomina } from "@/server/domains/nomina/prenomina/types";

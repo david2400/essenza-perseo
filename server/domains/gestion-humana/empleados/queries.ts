@@ -1,9 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import { unstable_rethrow } from "next/navigation";
+import { modoDemo } from "@/server/lib/fuente-datos";
+import { paises } from "./lugares";
 import { empleadoRepository } from "./repository";
-export { getListasIdentidad, getTiposDocumento } from "./identidad-catalogos";
-import type { IFiltroEmpleados, IFotoEmpleado } from "./types";
+export { getEtnias, getListasIdentidad, getParentescos, getTiposDocumento } from "./identidad-catalogos";
+import type { IFiltroEmpleados, IFotoEmpleado, IPais } from "./types";
 
 export const getEmpleados = cache((filtro?: IFiltroEmpleados) => empleadoRepository.list(filtro));
 export const getEmpleadoById = cache((id: number) => empleadoRepository.getById(id));
@@ -18,6 +20,8 @@ export const getFotoEmpleado = cache(async (id: number): Promise<IFotoEmpleado> 
     return { src: null, disponible: false };
   }
 });
+/** Países para nacimiento y expedición; vacío = solo Colombia. */
+export const getPaises = cache(async (): Promise<IPais[]> => (modoDemo() ? [] : paises()));
 export const getCapacidadCredito = cache((id: number) => empleadoRepository.capacidadCredito(id));
 export const getEmpleadosResumen = cache(() => empleadoRepository.resumen());
 export const getOpcionesHojaVida = cache(() => empleadoRepository.opcionesHojaVida());

@@ -26,6 +26,8 @@ export const anticipoPerseo = {
       interesesPeriodo: n(q.interest),
       cesantiasDisponible: n(q.available_severance),
       interesesDisponible: n(q.available_interest),
+      cesantiasAnterior: n(q.previous_severance),
+      interesesAnterior: n(q.previous_interest),
     };
   },
   async anticipos(empleadoId: number): Promise<IAnticipoCesantias[]> {

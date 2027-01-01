@@ -10,7 +10,7 @@ export const TIPOS_REGISTRO = [
   "unidades", "areas", "cargos", "tipos-contrato", "jornadas", "servicios",
   "eps", "afp", "cesantias", "cajas", "arl", "tarifas-arl",
   "frecuencias", "motivos-retiro", "tipos-periodo",
-  "estado-civil", "parentescos", "tipos-estudio", "habitos", "antecedentes", "calificador", "opciones-calificador", "profesiones", "bancos", "documentos",
+  "estado-civil", "pertenencia-etnica", "parentescos", "tipos-estudio", "habitos", "antecedentes", "calificador", "opciones-calificador", "profesiones", "bancos", "documentos",
   "ciudades", "centros-trabajo", "centros", "subcentros",
   "conceptos",
   "tipos-dotacion", "dotaciones", "articulos", "tipos-articulo", "proveedores",

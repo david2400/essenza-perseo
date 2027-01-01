@@ -49,7 +49,7 @@ export function CreditosManager({ demo = true, tipos, empleados }: { demo?: bool
     { id: "nomina", titulo: "Descontado", valor: (c) => c.descontadoNomina, celda: (c) => cop(c.descontadoNomina), alinear: "der" },
     { id: "abonos", titulo: "Abonos", valor: (c) => c.abonosTesoreria, celda: (c) => cop(c.abonosTesoreria), alinear: "der" },
     { id: "saldo", titulo: "Saldo", valor: (c) => c.saldo, celda: (c) => <span className='font-semibold'>{cop(c.saldo)}</span>, alinear: "der" },
-    { id: "anulable", titulo: "", valor: (c) => (c.cancelable ? "Anulable" : ""), celda: (c) => (c.cancelable ? <Pill tono='info'>Anulable</Pill> : null) },
+    { id: "anulable", titulo: "", tituloOculto: "Anulable", valor: (c) => (c.cancelable ? "Anulable" : ""), celda: (c) => (c.cancelable ? <Pill tono='info'>Anulable</Pill> : null) },
   ];
 
   return (

@@ -100,7 +100,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: "Anticipos de cesantías", href: "/prestaciones/anticipos" },
       { label: "Primas y quinquenios", href: "/prestaciones/primas" },
       { label: "Programación de vacaciones", href: "/prestaciones/vacaciones" },
-      { label: "Saldos por contrato", href: "/prestaciones/saldos" },
+      { label: "Saldos de prestaciones", href: "/prestaciones/saldos" },
     ],
   },
   {

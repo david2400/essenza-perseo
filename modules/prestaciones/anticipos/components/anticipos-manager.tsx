@@ -4,7 +4,7 @@ import * as React from "react";
 import { HiOutlineBanknotes, HiOutlineCheck, HiOutlineDocumentText, HiOutlinePrinter, HiOutlineTrash, HiOutlineWallet } from "react-icons/hi2";
 import { AreaTexto, Aviso, Boton, BotonIcono, Campo, Confirmar, Datos, Entrada, GrillaKpi, Kpi, Pagina, Selector, Tabla, Tarjeta, cop, fecha, notificar, type Columna } from "@/components/perseo";
 import { anularAnticipoServerAction, cesantiasEmpleadoServerAction, impresionAnticipoServerAction, memorandoAnticipoServerAction, registrarAnticipoServerAction } from "@/app/[locale]/(protected)/prestaciones/anticipos/actions";
-import { ejecutarAccion } from "@/modules/shared/utils/feedback";
+import { camposFaltantes, ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { VariablesPlantilla } from "@/modules/prestaciones/consultas";
 import type { IAnticipoCesantias, ICotizacionAnticipo, IEmpleadoAnticipo, IMotivoAnticipo } from "../models/prestacion.interface";
 
@@ -16,7 +16,7 @@ const etiqueta = (e: IEmpleadoAnticipo) => `${e.cedula} · ${e.nombre}`;
  */
 export function interesesAnticipo(valor: number, q: ICotizacionAnticipo) {
   let interes = (valor * ((q.dias * 12) / 360)) / 100;
-  if (valor === q.cesantiasDisponible) interes += Math.max(0, q.interesesDisponible - q.interesesPeriodo);
+  if (valor === q.cesantiasDisponible) interes += q.interesesAnterior;
   if (q.interesesPeriodo <= 0) interes = q.interesesPeriodo;
   return Math.round(interes);
 }
@@ -45,11 +45,13 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
     setTexto(v);
     const e = empleados.find((x) => etiqueta(x) === v || x.cedula === v.trim()) ?? null;
     if (e?.id !== empleado?.id) {
+      setErrores({});
       setEmpleado(e);
       void cargar(e);
     }
   };
 
+  const [errores, setErrores] = React.useState<Partial<Record<"fechaSolicitud" | "fechaPago" | "motivoId" | "valor" | "memorando", string>>>({});
   const q = datos?.cotizacion ?? null;
   const motivo = motivos.find((m) => String(m.id) === form.motivoId) ?? null;
   const valor = Number(form.valor || 0);
@@ -59,9 +61,14 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
   const guardar = async (ev: React.FormEvent) => {
     ev.preventDefault();
     if (!empleado || !q) return;
-    if (!form.fechaSolicitud || !form.fechaPago || !form.motivoId || !form.valor) return notificar("Campo requerido", "error");
+    const faltan = camposFaltantes({ fechaSolicitud: ["Fecha de solicitud", !!form.fechaSolicitud], fechaPago: ["Fecha de pago", !!form.fechaPago], motivoId: ["Motivo del anticipo", !!form.motivoId], valor: ["Valor anticipo", !!form.valor] });
+    setErrores(faltan ?? {});
+    if (faltan) return;
     if (valor > q.cesantiasDisponible) return notificar(`El valor solicitado no puede ser mayor al disponible (${cop(q.cesantiasDisponible)})`, "error");
-    if (motivo?.contrapartida && !form.memorando.trim()) return notificar("Debe tener memorando", "error");
+    if (motivo?.contrapartida && !form.memorando.trim()) {
+      setErrores({ memorando: "Campo obligatorio." });
+      return notificar("Debe tener memorando", "error");
+    }
     setOcupado(true);
     const r = await ejecutarAccion(
       () =>
@@ -147,8 +154,8 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
       {q && datos ? (
         <>
           <GrillaKpi columnas={4}>
-            <Kpi etiqueta='Cesantías del periodo' valor={cop(q.cesantiasPeriodo)} icono={HiOutlineBanknotes} />
-            <Kpi etiqueta='Intereses del periodo' valor={cop(q.interesesPeriodo)} />
+            <Kpi etiqueta='Saldo anterior de cesantías' valor={cop(q.cesantiasAnterior)} icono={HiOutlineBanknotes} />
+            <Kpi etiqueta='Saldo anterior de intereses' valor={cop(q.interesesAnterior)} />
             <Kpi etiqueta='Cesantías disponibles' valor={cop(q.cesantiasDisponible)} tono='exito' icono={HiOutlineWallet} />
             <Kpi etiqueta='Intereses disponibles' valor={cop(q.interesesDisponible)} tono='exito' />
           </GrillaKpi>
@@ -170,13 +177,13 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
                   ]}
                 />
                 <div className='mt-4 grid gap-4 sm:grid-cols-2'>
-                  <Campo etiqueta='Fecha de solicitud' requerido htmlFor='an-sol'>
+                  <Campo etiqueta='Fecha de solicitud' requerido error={errores.fechaSolicitud} htmlFor='an-sol'>
                     <Entrada id='an-sol' type='date' value={form.fechaSolicitud} onChange={(e) => set("fechaSolicitud", e.target.value)} />
                   </Campo>
-                  <Campo etiqueta='Fecha de pago' requerido htmlFor='an-pago'>
+                  <Campo etiqueta='Fecha de pago' requerido error={errores.fechaPago} htmlFor='an-pago'>
                     <Entrada id='an-pago' type='date' value={form.fechaPago} onChange={(e) => set("fechaPago", e.target.value)} />
                   </Campo>
-                  <Campo etiqueta='Motivo del anticipo' requerido htmlFor='an-mot' className='sm:col-span-2'>
+                  <Campo etiqueta='Motivo del anticipo' requerido error={errores.motivoId} htmlFor='an-mot' className='sm:col-span-2'>
                     <Selector
                       id='an-mot'
                       vacio='Seleccione el motivo'
@@ -185,7 +192,7 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
                       opciones={motivos.map((m) => ({ valor: String(m.id), texto: m.contrapartida ? `(Contrapartida) ${m.nombre}` : m.nombre }))}
                     />
                   </Campo>
-                  <Campo etiqueta='Valor anticipo' requerido htmlFor='an-val' ayuda={`Disponible ${cop(q.cesantiasDisponible)}`}>
+                  <Campo etiqueta='Valor anticipo' requerido error={errores.valor} htmlFor='an-val' ayuda={`Disponible ${cop(q.cesantiasDisponible)}`}>
                     <Entrada id='an-val' type='number' min={0} max={q.cesantiasDisponible} value={form.valor} onChange={(e) => set("valor", e.target.value)} />
                   </Campo>
                   <Campo etiqueta='Intereses a pagar' htmlFor='an-int'>
@@ -205,7 +212,7 @@ export function AnticiposManager({ demo = true, motivos, empleados }: { demo?: b
                       <Boton variante='secundario' icono={HiOutlineDocumentText} onClick={() => void cargarMemorando()}>
                         Cargar memorando
                       </Boton>
-                      <Campo etiqueta='Memorando' requerido htmlFor='an-memo' ayuda='Obligatorio en los motivos con contrapartida'>
+                      <Campo etiqueta='Memorando' requerido error={errores.memorando} htmlFor='an-memo' ayuda='Obligatorio en los motivos con contrapartida'>
                         <AreaTexto id='an-memo' rows={6} value={form.memorando} onChange={(e) => set("memorando", e.target.value)} />
                       </Campo>
                     </div>

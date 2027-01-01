@@ -5,10 +5,23 @@ import {
   crearDistribucionAction,
   crearGrupoConceptosAction,
   grupoConceptosAction,
+  guardarPlanCuentasAction,
   inactivarDistribucionAction,
+  inactivarPlanCuentasAction,
+  planCuentasAction,
   type INuevaDistribucion,
+  type IPlanCuentasForm,
 } from "@/server/domains/contabilidad/catalogos";
 
+export async function planCuentasServerAction(codigo: number) {
+  return planCuentasAction(codigo);
+}
+export async function guardarPlanCuentasServerAction(codigo: number | null, d: IPlanCuentasForm) {
+  return guardarPlanCuentasAction(codigo, d);
+}
+export async function inactivarPlanCuentasServerAction(codigo: number) {
+  return inactivarPlanCuentasAction(codigo);
+}
 export async function grupoConceptosServerAction(codigo: number) {
   return grupoConceptosAction(codigo);
 }

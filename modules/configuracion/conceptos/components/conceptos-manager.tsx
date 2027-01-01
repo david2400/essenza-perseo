@@ -34,6 +34,8 @@ export function ConceptosManager({ datos, demo = true }: { datos: Record<"concep
       <Tarjeta>
         <CatalogoRemoto
           tipo='conceptos'
+          soloConsulta={(r) => r.global === true}
+          nota='Los conceptos globales son comunes a todas las empresas: se pueden consultar, pero no editar ni inactivar.'
           singular='el concepto'
           filas={datos.conceptos.filter((c) => !tipo || c.tipo === tipo)}
           columnasForm={2}
@@ -43,7 +45,7 @@ export function ConceptosManager({ datos, demo = true }: { datos: Record<"concep
           columnas={[
             col.codigo("id", "Código"),
             { id: "tipo", titulo: "Tipo", valor: (r) => String(r.tipo), celda: (r) => <Pill tono={r.tipo === "Devengo" ? "exito" : r.tipo === "Deducción" ? "peligro" : "info"}>{String(r.tipo)}</Pill> },
-            col.texto("nombre", "Nombre"),
+            { id: "nombre", titulo: "Nombre", valor: (r) => String(r.nombre ?? ""), celda: (r) => <span className="inline-flex items-center gap-2">{String(r.nombre ?? "")}{r.global ? <Pill tono="neutro" punto={false}>Global</Pill> : null}</span> },
             col.texto("categoria", "Categoría"),
             col.texto("calculo", "Cálculo"),
             col.numero("prioridad", "Prioridad"),

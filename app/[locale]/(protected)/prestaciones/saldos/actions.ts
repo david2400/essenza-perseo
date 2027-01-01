@@ -1,7 +1,10 @@
 "use server";
 
-import { saldosContratoAction, liquidarPrimaAction, liquidarPrimaRetiroAction, movimientosCesantiasAction, consolidarCesantiasAction, liquidarCesantiasRetiroAction, movimientosVacacionesAction, disfruteVacacionesAction, compensacionVacacionesAction, liquidarIndemnizacionAction } from "@/server/domains/prestaciones/saldos";
+import { saldosPrestacionesAction, saldosContratoAction, liquidarPrimaAction, liquidarPrimaRetiroAction, movimientosCesantiasAction, consolidarCesantiasAction, liquidarCesantiasRetiroAction, movimientosVacacionesAction, disfruteVacacionesAction, compensacionVacacionesAction, liquidarIndemnizacionAction } from "@/server/domains/prestaciones/saldos";
 
+export async function saldosPrestacionesServerAction(empleadoId: number) {
+  return saldosPrestacionesAction(empleadoId);
+}
 export async function saldosContratoServerAction(empleadoId: number) {
   return saldosContratoAction(empleadoId);
 }

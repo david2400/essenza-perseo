@@ -3,7 +3,7 @@
 import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
 import { saldosRepository as r } from "./repository";
-import type { IIndemnizacion, IMovimientoSaldo, IPrimaLiquidada, ISaldoCesantias, ISaldosContrato, ISaldoVacaciones } from "./types";
+import type { IIndemnizacion, IMovimientoSaldo, IPrimaLiquidada, ISaldoCesantias, ISaldosContrato, ISaldosPrestaciones, ISaldoVacaciones } from "./types";
 
 async function ejecutar<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
@@ -13,7 +13,10 @@ async function ejecutar<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   }
 }
 
-export async function saldosContratoAction(empleadoId: number): Promise<ActionResult<ISaldosContrato>> {
+export async function saldosPrestacionesAction(empleadoId: number): Promise<ActionResult<ISaldosPrestaciones>> {
+  return ejecutar(() => r.prestaciones(empleadoId));
+}
+export async function saldosContratoAction(empleadoId: number): Promise<ActionResult<ISaldosContrato | null>> {
   return ejecutar(() => r.saldos(empleadoId));
 }
 export async function liquidarPrimaAction(contratoId: number, anio: number, semestre: number): Promise<ActionResult<IPrimaLiquidada>> {

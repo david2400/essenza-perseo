@@ -61,7 +61,7 @@ function avisoPersona(d: IDatosPersona, guardado: Dto): IResultadoFamilia {
 }
 
 /** Catálogo de parentescos de parametros (lectura pública). Vacío si el servicio no responde: se muestra el código. */
-const parentescos = cache(async (): Promise<IOpcion[]> => {
+export const parentescos = cache(async (): Promise<IOpcion[]> => {
   try {
     const lista = await parametrosFetch.get<Dto[]>(RUTA_PARENTESCOS, { revalidate: 300, tags: [ETIQUETA_PARENTESCOS] });
     return lista.map((k) => ({ valor: txt(k.code), texto: txt(k.name) || txt(k.code), activo: k.active !== false }));

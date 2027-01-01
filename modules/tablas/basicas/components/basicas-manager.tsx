@@ -14,9 +14,10 @@ const CODIGO_NOMBRE: { columnas: Columna<Registro>[]; campos: CampoCatalogo[] } 
   ],
 };
 
-type Tipo = "estado-civil" | "parentescos" | "tipos-estudio" | "habitos" | "antecedentes" | "calificador" | "opciones-calificador" | "profesiones" | "bancos" | "documentos";
+type Tipo = "estado-civil" | "pertenencia-etnica" | "parentescos" | "tipos-estudio" | "habitos" | "antecedentes" | "calificador" | "opciones-calificador" | "profesiones" | "bancos" | "documentos";
 const TABLAS: { tipo: Tipo; texto: string; singular: string; columnas?: Columna<Registro>[]; campos?: CampoCatalogo[]; sin?: AccionCatalogo[]; nota?: string }[] = [
   { tipo: "estado-civil", texto: "Estado civil", singular: "el estado civil", columnas: [col.id(), col.codigo("codigo", "Código"), col.texto("nombre", "Nombre")], campos: [{ id: "codigo", etiqueta: "Código", requerido: true }, { id: "nombre", etiqueta: "Nombre", requerido: true }] },
+  { tipo: "pertenencia-etnica", texto: "Pertenencia étnica", singular: "la pertenencia étnica", nota: "El código debe ser numérico y es el que guardan los empleados y los aspirantes: use los mismos del sistema anterior.", columnas: [col.id(), col.codigo("codigo", "Código"), col.texto("nombre", "Nombre")], campos: [{ id: "codigo", etiqueta: "Código", requerido: true }, { id: "nombre", etiqueta: "Nombre", requerido: true }] },
   { tipo: "parentescos", texto: "Parentescos", singular: "el parentesco", columnas: [col.codigo("codigo", "Código"), col.texto("nombre", "Nombre")] },
   { tipo: "tipos-estudio", texto: "Tipos de estudio", singular: "el tipo de estudio", ...CODIGO_NOMBRE },
   { tipo: "habitos", texto: "Hábitos", singular: "el hábito", columnas: [col.id(), col.codigo("codigo", "Código"), col.texto("nombre", "Hábito"), col.texto("calificador", "Calificador")], campos: [...CODIGO_NOMBRE.campos, { id: "calificador", etiqueta: "Calificador", requerido: true }] },

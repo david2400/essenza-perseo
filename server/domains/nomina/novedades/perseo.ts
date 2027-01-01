@@ -2,119 +2,216 @@ import "server-only";
 
 import { cache } from "react";
 import { perseoFetch } from "@/server/lib/server-fetch";
-import { listaCruda, txt, type Dto } from "@/server/lib/perseo-catalogos";
-import { ServerApiError } from "@/server/lib/types";
+import { txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { identidadEmpleados } from "@/server/domains/gestion-humana/empleados/perseo";
-import { periodoPerseo } from "@/server/domains/nomina/periodos/perseo";
-import { VACACIONES_APARTE, type IConceptoNomina, type INovedad, type INovedadForm, type IPlanoDdnFila } from "./types";
-import { hoyColombia } from "@/components/perseo/formato";
+import { lineasPlano } from "./plano";
+import type { IConceptoNovedad, IEmbargo, IFrecuencia, INovedadDatos, INovedadDetalle, INovedadNomina, IPlanoDatos, IPlanoFila, TipoNovedad } from "./types";
 
 /**
- * Novedades contra `/api/payroll/novelties`. Cada novedad pertenece a un contrato y a un periodo;
- * el BFF resuelve el contrato activo del empleado y el periodo abierto que contiene la fecha.
- * Anular = rechazar (POST /{id}/reject): perseo_java no tiene otra forma de retirar una novedad pendiente.
+ * Novedades contra `/api/payroll/employee-novelties` (tabla employee_novelty), la misma que lee Prenómina.
+ * Las reglas del PHP están en perseo_java; aquí solo se traducen nombres.
  */
-const ESTADO: Record<string, INovedad["estado"]> = { PENDIENTE: "Pendiente", APROBADA: "Aprobada", RECHAZADA: "Rechazada", APLICADA: "Aplicada", ANULADA: "Anulada" };
+const BASE = "/payroll/employee-novelties";
+const ESTADO: Record<string, INovedadNomina["estado"]> = { P: "Pendiente", A: "Activa", T: "Terminada", C: "Anulada" };
+const CONCEPTO_CON_FACTURA = 53;
 
-/** Clase de formulario según la categoría y el tipo de cálculo del concepto. */
-function clase(c: Dto): IConceptoNomina["clase"] {
-  if (c.category === "INCAPACIDAD" || c.category === "LICENCIA") return "incapacidad";
-  if (c.category === "VACACIONES") return "vacaciones";
-  if (c.category === "EMBARGO") return "embargo";
-  if (c.category === "HORA_EXTRA" || c.category === "RECARGO" || c.calculation_type === "FORMULA_HORAS") return "horas";
-  if (c.calculation_type === "FIJO" || c.calculation_type === "MANUAL_DESDE_NOVEDAD") return "valor";
-  return "general";
-}
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const dia = (v: unknown) => (v ? txt(v).slice(0, 10) : null);
 
-const conceptosCrudos = cache(async () => (await listaCruda("/payroll/concepts")).filter((c) => c.active !== false));
-const contratos = cache(() => perseoFetch.get<Dto[]>("/payroll/contracts"));
+const opciones = cache(() => perseoFetch.get<{ concepts: Dto[]; frequencies: Dto[] }>(`${BASE}/options`));
 
-async function aNovedad(n: Dto): Promise<INovedad> {
-  const [conceptos, cs, ident] = await Promise.all([conceptosCrudos(), contratos(), identidadEmpleados()]);
-  const c = conceptos.find((x) => x.id === n.concept_id);
-  const empleadoId = cs.find((x) => x.id === n.contract_id)?.employee_id as number;
-  const quien = ident.get(empleadoId);
+function aNovedad(n: Dto, ident: Awaited<ReturnType<typeof identidadEmpleados>>): INovedadNomina {
   return {
     id: n.id as number,
-    empleadoId,
-    cedula: quien?.cedula ?? "",
-    nombre: quien?.nombre ?? "",
-    concepto: c ? `${txt(c.code)} · ${txt(c.name)}` : txt(n.concept_id),
-    tipo: c?.type === "DEDUCCION" ? "Deducción" : "Devengo",
-    fechaInicial: txt(n.start_date).slice(0, 10),
-    fechaFinal: n.end_date ? txt(n.end_date).slice(0, 10) : null,
-    cantidad: Number(n.quantity ?? 0),
-    valor: Number(n.value ?? 0),
-    documento: "",
+    empleadoId: n.employee_id as number,
+    cedula: txt(n.employee_document),
+    nombre: ident.get(n.employee_id as number)?.nombre ?? "",
+    conceptoId: n.concept_id as number,
+    concepto: txt(n.concept_name),
+    clase: (n.kind as TipoNovedad | null) ?? null,
+    tipo: n.deduction ? "Deducción" : "Devengo",
+    fechaInicial: dia(n.start_date) ?? "",
+    fechaFinal: dia(n.end_date),
+    valor: num(n.amount),
+    porcentaje: num(n.percentage),
+    cuota: num(n.installment_amount),
+    cuotas: num(n.installment_count),
+    saldo: num(n.balance),
+    documento: txt(n.document_number),
     observacion: txt(n.observation),
-    usuario: n.approved_by ? `Usuario ${txt(n.approved_by)}` : "",
+    usuario: txt(n.created_by),
     estado: ESTADO[txt(n.status)] ?? "Pendiente",
+    editable: n.editable === true,
+    anulable: n.cancellable === true,
+    terminable: n.finishable === true,
   };
 }
 
-/** Periodo abierto que contiene la fecha; si no hay, el periodo en curso. */
-async function periodoPara(fecha: string): Promise<number> {
-  const ps = await periodoPerseo.list();
-  const p = ps.find((x) => x.estado === "Abierto" && x.fechaInicio <= fecha && fecha <= x.fechaFin) ?? ps.find((x) => x.estado === "Abierto");
-  if (!p) throw new ServerApiError({ message: "No hay un periodo de nómina abierto para registrar la novedad.", status: 409 });
-  return p.id;
+function aEmbargo(g: Dto): IEmbargo {
+  return {
+    tipoIdDemandante: txt(g.third_party_id_type),
+    idDemandante: txt(g.third_party_tax_id),
+    nombresDemandante: txt(g.third_party_first_name),
+    apellidosDemandante: txt(g.third_party_last_name),
+    cuentaJudicial: txt(g.court_account),
+    cuentaAhorros: txt(g.savings_account),
+    oficinaOrigen: txt(g.origin_office),
+    oficinaDestino: txt(g.destination_office),
+    expediente: txt(g.file_number),
+    proceso: txt(g.process_number),
+    tipo: Number(g.kind ?? 1),
+    descuentaSalario: g.deduct_salary === true,
+    incluyePrestaciones: g.include_benefits === true,
+    afectaPrima: g.affects_premium === true,
+    afectaCesantias: g.affects_severance === true,
+    afectaVacaciones: g.affects_vacation === true,
+    soloPrima: g.only_premium === true,
+    soloCesantias: g.only_severance === true,
+    afectaPrimaSemestral: g.affects_semester_bonus === true,
+    afectaPrimaVacaciones: g.affects_vacation_bonus === true,
+    afectaPrimaAntiguedad: g.affects_seniority_bonus === true,
+  };
 }
 
-async function crear(f: INovedadForm, origen: "MANUAL" | "IMPORTADA"): Promise<INovedad> {
-  if (!f.fechaInicial) throw new ServerApiError({ message: "La fecha inicial es obligatoria.", status: 400 });
-  const concepto = (await conceptosCrudos()).find((c) => txt(c.code) === f.conceptoId);
-  if (!concepto) throw new ServerApiError({ message: "Seleccione un concepto válido.", status: 400 });
-  if (clase(concepto) === "vacaciones") throw new ServerApiError({ message: VACACIONES_APARTE, status: 409 });
-  const contrato = await perseoFetch.get<Dto>(`/payroll/contracts/employee/${f.empleadoId}/active`, { params: { onDate: f.fechaInicial } });
-  const r = await perseoFetch.post<Dto>("/payroll/novelties", {
-    contract_id: contrato.id,
-    payroll_period_id: await periodoPara(f.fechaInicial),
-    concept_id: concepto.id,
-    start_date: f.fechaInicial,
-    end_date: f.fechaFinal || f.fechaInicial,
-    quantity: f.cantidad ?? null,
-    value: f.valor ?? null,
-    source: origen,
-    observation: [f.documento ? `Doc. ${f.documento}` : "", f.observacion ?? ""].filter(Boolean).join(" · ") || null,
+function cuerpo(f: INovedadDatos) {
+  const g = f.embargo;
+  return {
+    employee_id: f.empleadoId,
+    concept_id: f.conceptoId,
+    start_date: f.fechaInicial || null,
+    end_date: f.fechaFinal || null,
+    amount: f.valor ?? null,
+    percentage: f.porcentaje ?? null,
+    installment_amount: f.cuota ?? null,
+    installment_count: f.cuotas ?? null,
+    indefinite: f.indefinido ?? false,
+    payment_mode: f.modalidad || null,
+    frequency: f.frecuencia ?? null,
+    discount_mode: f.formaDescuento || null,
+    applies_in: f.afectaEn || null,
+    max_amount: f.tope ?? null,
+    document_number: f.documento || null,
+    observation: f.observacion || null,
+    incapacity_type: f.tipoIncapacidad ?? null,
+    start_time: f.horaInicial || null,
+    diagnosis_code: f.diagnostico || null,
+    professional_card: f.tarjetaProfesional || null,
+    traffic_accident: f.accidenteTransito ?? false,
+    accident_date: f.fechaAccidente || null,
+    extension_of_id: f.prorrogaDe ?? null,
+    garnishment: g
+      ? {
+          third_party_id_type: g.tipoIdDemandante,
+          third_party_tax_id: g.idDemandante,
+          third_party_first_name: g.nombresDemandante,
+          third_party_last_name: g.apellidosDemandante,
+          court_account: g.cuentaJudicial,
+          savings_account: g.cuentaAhorros,
+          origin_office: g.oficinaOrigen,
+          destination_office: g.oficinaDestino,
+          file_number: g.expediente,
+          process_number: g.proceso,
+          kind: g.tipo,
+          deduct_salary: g.descuentaSalario,
+          include_benefits: g.incluyePrestaciones,
+          affects_premium: g.afectaPrima,
+          affects_severance: g.afectaCesantias,
+          affects_vacation: g.afectaVacaciones,
+          only_premium: g.soloPrima,
+          only_severance: g.soloCesantias,
+          affects_semester_bonus: g.afectaPrimaSemestral,
+          affects_vacation_bonus: g.afectaPrimaVacaciones,
+          affects_seniority_bonus: g.afectaPrimaAntiguedad,
+        }
+      : null,
+  };
+}
+
+async function plano(p: IPlanoDatos, cargar: boolean): Promise<IPlanoFila[]> {
+  const filas = await perseoFetch.post<Dto[]>(`${BASE}/discount-file?apply=${cargar}`, {
+    concept_id: p.conceptoId,
+    start_date: p.fechaInicial || null,
+    applies_in: p.afectaEn,
+    key: p.llave,
+    monthly: p.mensual,
+    lines: lineasPlano(p.contenido, p.separador).map((l) => ({ line: l.fila, key: l.llave, amount: l.valor, document_number: l.factura || null })),
   });
-  return aNovedad(r);
+  const ident = await identidadEmpleados();
+  return filas.map((f) => ({
+    fila: f.line as number,
+    llave: txt(f.key),
+    nombre: ident.get(f.employee_id as number)?.nombre ?? "",
+    valor: Number(f.amount ?? 0),
+    cuota: num(f.installment_amount),
+    cuotas: num(f.installment_count),
+    error: (f.error as string | null) ?? null,
+    aviso: (f.warning as string | null) ?? null,
+  }));
 }
 
 export const novedadPerseo = {
-  async list(): Promise<INovedad[]> {
-    return Promise.all((await perseoFetch.get<Dto[]>("/payroll/novelties")).map(aNovedad));
+  async list(): Promise<INovedadNomina[]> {
+    const [filas, ident] = await Promise.all([perseoFetch.get<Dto[]>(BASE), identidadEmpleados()]);
+    return filas.map((n) => aNovedad(n, ident));
   },
-  async conceptos(): Promise<IConceptoNomina[]> {
-    return (await conceptosCrudos())
-      .filter((c) => c.type === "DEVENGADO" || c.type === "DEDUCCION")
-      .map((c) => ({ id: txt(c.code), abreviado: txt(c.code), nombre: txt(c.name), tipo: c.type === "DEDUCCION" ? "Deducción" : "Devengo", clase: clase(c) }));
+  /** Incluye las terminadas. */
+  async deEmpleado(empleadoId: number): Promise<INovedadNomina[]> {
+    const [filas, ident] = await Promise.all([perseoFetch.get<Dto[]>(BASE, { params: { employee_id: empleadoId, include_finished: true } }), identidadEmpleados()]);
+    return filas.map((n) => aNovedad(n, ident));
   },
-  guardar: (f: INovedadForm) => crear(f, "MANUAL"),
-  async anular(id: number): Promise<INovedad> {
-    return aNovedad(await perseoFetch.post<Dto>(`/payroll/novelties/${id}/reject`, { reason: "Anulada por el usuario" }));
+  async conceptos(): Promise<IConceptoNovedad[]> {
+    return (await opciones()).concepts.map((c) => ({
+      id: c.id as number,
+      codigo: txt(c.code),
+      nombre: txt(c.name),
+      tipo: c.deduction ? "Deducción" : "Devengo",
+      clase: c.kind as TipoNovedad,
+      conFactura: c.legacy_id === CONCEPTO_CON_FACTURA,
+    }));
   },
-  async validarPlano(contenido: string, separador: string): Promise<IPlanoDdnFila[]> {
-    const [ident, conceptos] = [await identidadEmpleados(), await conceptosCrudos()];
-    const porCedula = new Map([...ident.entries()].map(([id, v]) => [v.cedula, { id, ...v }]));
-    return contenido
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((l, i) => {
-        const [cedula = "", concepto = "", valor = "", cuotas = "1"] = l.split(separador).map((x) => x.trim());
-        const e = porCedula.get(cedula);
-        const v = Number(valor);
-        const resultado = !e ? "Error: cédula no existe" : !conceptos.some((c) => txt(c.code) === concepto && clase(c) !== "vacaciones") ? "Error: concepto no existe o no se permite" : !(v > 0) ? "Error: valor inválido" : "OK";
-        return { fila: i + 1, cedula, nombre: e?.nombre ?? "—", concepto, valor: v || 0, cuotas: Number(cuotas) || 1, resultado };
-      });
+  async frecuencias(): Promise<IFrecuencia[]> {
+    return (await opciones()).frequencies.map((f) => ({ id: f.id as number, nombre: txt(f.name) }));
   },
-  async cargarPlano(filas: IPlanoDdnFila[]): Promise<number> {
-    const porCedula = new Map([...(await identidadEmpleados()).entries()].map(([id, v]) => [v.cedula, id]));
-    const hoy = hoyColombia();
-    const validas = filas.filter((f) => f.resultado === "OK");
-    for (const f of validas) {
-      await crear({ empleadoId: porCedula.get(f.cedula)!, conceptoId: f.concepto, fechaInicial: hoy, valor: f.valor, cantidad: f.cuotas, observacion: "Plano DDN" }, "IMPORTADA");
-    }
-    return validas.length;
+  async detalle(id: number): Promise<INovedadDetalle> {
+    const [d, ident] = await Promise.all([perseoFetch.get<Dto>(`${BASE}/${id}`), identidadEmpleados()]);
+    const n = aNovedad(d.novelty as Dto, ident);
+    return {
+      novedad: n,
+      datos: {
+        empleadoId: n.empleadoId,
+        conceptoId: n.conceptoId,
+        fechaInicial: n.fechaInicial,
+        fechaFinal: n.fechaFinal,
+        valor: n.valor,
+        porcentaje: n.porcentaje,
+        cuota: n.cuota,
+        cuotas: n.cuotas === -999 ? null : n.cuotas,
+        indefinido: n.cuotas === -999,
+        modalidad: n.cuotas === -999 ? "I" : n.cuotas === null ? "DF" : n.cuotas === 1 ? "U" : "DC",
+        frecuencia: num(d.frequency),
+        formaDescuento: txt(d.discount_mode),
+        afectaEn: txt(d.applies_in),
+        tope: num(d.max_amount),
+        documento: n.documento,
+        observacion: n.observacion,
+        embargo: d.garnishment ? aEmbargo(d.garnishment as Dto) : null,
+      },
+    };
   },
+  previsualizar: (f: INovedadDatos, id: number | null) => perseoFetch.post<string[]>(`${BASE}/preview${id ? `?novelty_id=${id}` : ""}`, cuerpo(f)),
+  async guardar(f: INovedadDatos, id: number | null): Promise<string[]> {
+    const r = id ? await perseoFetch.put<Dto>(`${BASE}/${id}`, cuerpo(f)) : await perseoFetch.post<Dto>(BASE, cuerpo(f));
+    return (r.notices as string[]) ?? [];
+  },
+  anular: (id: number) => perseoFetch.post<void>(`${BASE}/${id}/cancel`),
+  terminar: (id: number) => perseoFetch.post<void>(`${BASE}/${id}/finish`),
+  async prorrogables(empleadoId: number, fecha: string): Promise<INovedadNomina[]> {
+    const [filas, ident] = await Promise.all([perseoFetch.get<Dto[]>(`${BASE}/extension-candidates`, { params: { employee_id: empleadoId, date: fecha } }), identidadEmpleados()]);
+    return filas.map((n) => aNovedad(n, ident));
+  },
+  async finLicencia(empleadoId: number, inicio: string): Promise<string> {
+    return txt((await perseoFetch.get<Dto>(`${BASE}/parental-leave`, { params: { employee_id: empleadoId, start: inicio } })).end_date);
+  },
+  validarPlano: (p: IPlanoDatos) => plano(p, false),
+  cargarPlano: (p: IPlanoDatos) => plano(p, true),
 };

@@ -2,6 +2,7 @@
 
 import type { Metadata } from "next";
 import { modoDemo } from "@/server/lib/fuente-datos";
+import { noEncontrado } from "@/server/lib/no-encontrado";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { getFotoEmpleado, getHojaVida, getOpcionesHojaVida, type IFotoEmpleado, type IHojaVida, type IOpcionesHojaVida } from "@/server/domains/gestion-humana/empleados";
 import { getContratosEmpleado, type IContrato } from "@/server/domains/gestion-humana/contratos";
@@ -24,7 +25,7 @@ export default async function HojaVidaPage({ params, searchParams }: { params: P
   let departamentos: IUbicacion[];
   try {
     [hojaVida, contratos, catalogos, foto, opciones, departamentos] = await Promise.all([
-      getHojaVida(empleadoId),
+      getHojaVida(empleadoId).catch(noEncontrado),
       getContratosEmpleado(empleadoId),
       getCatalogos(),
       getFotoEmpleado(empleadoId),

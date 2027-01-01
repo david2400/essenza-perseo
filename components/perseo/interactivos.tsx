@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
+import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 import { HiOutlineCheckCircle, HiOutlineExclamationTriangle, HiXMark } from "react-icons/hi2";
@@ -78,6 +79,43 @@ export function PestanaContenido({ valor, children, className }: { valor: string
   );
 }
 
+/**
+ * Selector de un valor con el aspecto de las pestañas de segmentos. Se usa cuando la elección no muestra un panel
+ * propio (un año, una clase): con `Pestanas` el lector de pantalla anunciaría un contenido que no existe.
+ */
+export function Segmentos({
+  etiqueta,
+  items,
+  valor,
+  alCambiar,
+  className,
+}: {
+  /** Qué se elige, para el lector de pantalla. */
+  etiqueta: string;
+  items: Pick<Pestana, "valor" | "texto">[];
+  valor: string;
+  alCambiar: (v: string) => void;
+  className?: string;
+}) {
+  return (
+    <RadioGroupPrimitive.Root
+      aria-label={etiqueta}
+      orientation='horizontal'
+      value={valor}
+      onValueChange={alCambiar}
+      className={cn("scrollbar-thin flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1", className)}>
+      {items.map((it) => (
+        <RadioGroupPrimitive.Item
+          key={it.valor}
+          value={it.valor}
+          className='focus-ring inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=checked]:bg-card data-[state=checked]:text-foreground data-[state=checked]:shadow-[var(--shadow-xs)]'>
+          {it.texto}
+        </RadioGroupPrimitive.Item>
+      ))}
+    </RadioGroupPrimitive.Root>
+  );
+}
+
 /* Panel lateral (drawer) y diálogo --------------------------------------------------------------*/
 
 export function PanelLateral({
@@ -97,9 +135,31 @@ export function PanelLateral({
   pie?: React.ReactNode;
   ancho?: "md" | "lg" | "xl";
 }) {
+  const sucio = React.useRef(false);
+  const [preguntar, setPreguntar] = React.useState(false);
+  React.useEffect(() => {
+    sucio.current = false;
+    if (!abierto) return setPreguntar(false);
+    // Algunos paneles guardan y siguen abiertos: el aviso de éxito indica que ya no hay nada pendiente.
+    const h = (e: Event) => {
+      if ((e as CustomEvent<Omit<Nota, "id">>).detail.tono === "exito") sucio.current = false;
+    };
+    window.addEventListener(EVENTO, h);
+    return () => window.removeEventListener(EVENTO, h);
+  }, [abierto]);
+  /** Los filtros de una tabla no son datos por guardar. */
+  const anotar = (e: React.SyntheticEvent) => {
+    const t = e.target as HTMLElement;
+    if (e.currentTarget.contains(t) && !t.closest("[data-filtros]")) sucio.current = true;
+  };
+  /** Escape, la X o un clic por fuera. "Cancelar" es una decisión explícita y no pregunta. */
+  const cambiar = (v: boolean) => {
+    if (!v && sucio.current) setPreguntar(true);
+    else alCambiar(v);
+  };
   const w = { md: "sm:max-w-md", lg: "sm:max-w-xl", xl: "sm:max-w-3xl" }[ancho];
   return (
-    <DialogPrimitive.Root open={abierto} onOpenChange={alCambiar}>
+    <DialogPrimitive.Root open={abierto} onOpenChange={cambiar}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className='fixed inset-0 z-50 bg-foreground/25 backdrop-blur-[1px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0' />
         <DialogPrimitive.Content
@@ -120,8 +180,23 @@ export function PanelLateral({
               <HiXMark className='h-5 w-5' aria-hidden='true' />
             </DialogPrimitive.Close>
           </header>
-          <div className='scrollbar-thin flex-1 overflow-y-auto px-5 py-5'>{children}</div>
+          <div
+            className='scrollbar-thin flex-1 overflow-y-auto px-5 py-5'
+            onInput={anotar}
+            onClick={(e) => (e.target as HTMLElement).closest("[role=switch]") && anotar(e)}>
+            {children}
+          </div>
           {pie ? <footer className='flex flex-wrap justify-end gap-2 border-t border-border px-5 py-3'>{pie}</footer> : null}
+          <Confirmar
+            abierto={preguntar}
+            alCambiar={setPreguntar}
+            titulo='Hay cambios sin guardar'
+            mensaje='Si cierra ahora, se perderá lo que escribió.'
+            textoAccion='Descartar cambios'
+            textoCancelar='Seguir editando'
+            variante='peligro'
+            alConfirmar={() => alCambiar(false)}
+          />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -135,6 +210,7 @@ export function Confirmar({
   titulo,
   mensaje,
   textoAccion = "Confirmar",
+  textoCancelar = "Cancelar",
   variante = "primario",
   alConfirmar,
 }: {
@@ -143,6 +219,7 @@ export function Confirmar({
   titulo: string;
   mensaje: React.ReactNode;
   textoAccion?: string;
+  textoCancelar?: string;
   variante?: VarianteBoton;
   alConfirmar: () => void;
 }) {
@@ -163,7 +240,7 @@ export function Confirmar({
             </div>
           </div>
           <div className='mt-5 flex justify-end gap-2'>
-            <Boton onClick={() => alCambiar(false)}>Cancelar</Boton>
+            <Boton onClick={() => alCambiar(false)}>{textoCancelar}</Boton>
             <Boton
               variante={variante}
               onClick={() => {

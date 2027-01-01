@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { HiOutlineCog6Tooth } from "react-icons/hi2";
-import { Boton, CeldaPie, Confirmar, GrillaKpi, Kpi, Pagina, Persona, PestanaContenido, Pestanas, Tabla, Tarjeta, cop, fecha, num, type Columna, Indicacion } from "@/components/perseo";
-import { generarCesantiasServerAction } from "@/app/[locale]/(protected)/prestaciones/cesantias/actions";
+import { HiOutlineAdjustmentsHorizontal, HiOutlineCog6Tooth } from "react-icons/hi2";
+import { Boton, Casilla, CeldaPie, Confirmar, GrillaKpi, Kpi, Pagina, PanelLateral, Persona, PestanaContenido, Pestanas, Tabla, Tarjeta, cop, fecha, num, type Columna, Indicacion } from "@/components/perseo";
+import { generarCesantiasServerAction, guardarUnidadesCesantiasServerAction, unidadesCesantiasServerAction } from "@/app/[locale]/(protected)/prestaciones/cesantias/actions";
 import { listadoPrestacionServerAction, resultadoCesantiasServerAction } from "@/app/[locale]/(protected)/prestaciones/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { DesgloseAreas, DetallePrestacion, FiltroPrestacion } from "@/modules/prestaciones/consultas";
+import type { IUnidadLiquidaCesantias } from "@/server/domains/prestaciones/cesantias/types";
 import type { FuentePrestacion, IFilaListadoPrestacion, IFiltroPrestacion, IResultadoCesantias, IUnidadCesantias } from "../models/prestacion.interface";
 
 /**
@@ -24,6 +25,24 @@ export function CesantiasManager({ demo = true, unidades }: { demo?: boolean; un
   const [persona, setPersona] = React.useState<{ id: number; nombre: string; cedula: string } | null>(null);
   const [confirmar, setConfirmar] = React.useState(false);
   const [ocupado, setOcupado] = React.useState(false);
+  const [liquidan, setLiquidan] = React.useState<IUnidadLiquidaCesantias[]>([]);
+  const [panel, setPanel] = React.useState(false);
+
+  const abrir = async (mostrar: (v: boolean) => void) => {
+    setOcupado(true);
+    const u = await ejecutarAccion(unidadesCesantiasServerAction);
+    setOcupado(false);
+    if (!u) return;
+    setLiquidan(u);
+    mostrar(true);
+  };
+  const guardarUnidades = async () => {
+    setOcupado(true);
+    const u = await ejecutarAccion(() => guardarUnidadesCesantiasServerAction(liquidan.filter((x) => x.elegida).map((x) => x.id)), "Unidades guardadas.");
+    setOcupado(false);
+    if (u) setPanel(false);
+  };
+  const elegidas = liquidan.filter((u) => u.elegida);
 
   const consultar = async () => {
     const f: IFiltroPrestacion = { anio: Number(anio), unidadId: unidad ? Number(unidad) : null, fuente };
@@ -92,9 +111,14 @@ export function CesantiasManager({ demo = true, unidades }: { demo?: boolean; un
       descripcion='Resultados de cesantías e intereses por unidad, área y funcionario, desde la prenómina o la nómina asentada.'
       demo={demo}
       acciones={
-        <Boton variante='primario' icono={HiOutlineCog6Tooth} onClick={() => setConfirmar(true)}>
-          Generar cesantías {anio}
-        </Boton>
+        <>
+          <Boton icono={HiOutlineAdjustmentsHorizontal} disabled={ocupado} onClick={() => abrir(setPanel)}>
+            Unidades que liquidan
+          </Boton>
+          <Boton variante='primario' icono={HiOutlineCog6Tooth} disabled={ocupado} onClick={() => abrir(setConfirmar)}>
+            Generar cesantías {anio}
+          </Boton>
+        </>
       }>
       <Tarjeta>
         <FiltroPrestacion
@@ -180,11 +204,42 @@ export function CesantiasManager({ demo = true, unidades }: { demo?: boolean; un
       ) : null}
 
       <DetallePrestacion tipo='C' anio={filtro?.anio ?? Number(anio)} semestre={2} empleado={persona} alCerrar={() => setPersona(null)} />
+      <PanelLateral
+        abierto={panel}
+        alCambiar={setPanel}
+        titulo='Unidades que liquidan cesantías'
+        descripcion='Solo los funcionarios de estas unidades entran al generar las cesantías anuales.'
+        pie={
+          <>
+            <Boton onClick={() => setPanel(false)}>Cancelar</Boton>
+            <Boton variante='primario' disabled={ocupado || !elegidas.length} onClick={guardarUnidades}>
+              Guardar
+            </Boton>
+          </>
+        }>
+        <fieldset className='space-y-1'>
+          <legend className='sr-only'>Unidades</legend>
+          {liquidan.map((u) => (
+            <Casilla
+              key={u.id}
+              className='flex w-full rounded px-1 py-1 hover:bg-muted'
+              etiqueta={u.activa ? u.nombre : `${u.nombre} (inactiva)`}
+              checked={u.elegida}
+              onChange={() => setLiquidan((us) => us.map((x) => (x.id === u.id ? { ...x, elegida: !x.elegida } : x)))}
+            />
+          ))}
+        </fieldset>
+        <p className='mt-4 text-sm text-muted-foreground'>El cambio vale para la próxima generación. Las cesantías que ya están en prenómina no se borran.</p>
+      </PanelLateral>
       <Confirmar
         abierto={confirmar}
         alCambiar={setConfirmar}
         titulo={`Generar cesantías ${anio}`}
-        mensaje='Se generarán en prenómina las cesantías e intereses del año para los funcionarios que aplican.'
+        mensaje={
+          elegidas.length
+            ? `Se generarán en prenómina las cesantías e intereses del año para los funcionarios que aplican de: ${elegidas.map((u) => u.nombre).join(", ")}.`
+            : "No hay unidades elegidas. Elíjalas en «Unidades que liquidan» antes de generar."
+        }
         textoAccion='Generar'
         alConfirmar={generar}
       />

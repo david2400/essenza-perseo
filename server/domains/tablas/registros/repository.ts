@@ -14,6 +14,11 @@ const remoto = (tipo: TipoRegistro) => !modoDemo() && tieneEndpoint(tipo);
 /** El catálogo `tipo` usa datos de ejemplo (para la etiqueta "Datos de ejemplo" de la pantalla). */
 export const registroEsDemo = (tipo: TipoRegistro) => !remoto(tipo);
 
+/** Sin endpoint y fuera del modo demo no se guarda nada: responder "guardado" haría creer que el dato quedó registrado. */
+function exigirDemo() {
+  if (!modoDemo()) throw new ServerApiError({ message: "Este catálogo aún no está conectado al servicio: el cambio no se guardó.", status: 409 });
+}
+
 const datos: Record<string, Registro[]> = Object.fromEntries(Object.entries(REGISTROS).map(([k, v]) => [k, [...v]]));
 
 export const registroRepository = {
@@ -23,6 +28,7 @@ export const registroRepository = {
   },
   async guardar(tipo: TipoRegistro, registro: Registro, nuevo: boolean, idCampo = "id"): Promise<Registro> {
     if (remoto(tipo)) return registroPerseo.guardar(tipo, registro, nuevo);
+    exigirDemo();
     const fs = datos[tipo] ?? (datos[tipo] = []);
     const nombre = String(registro.nombre ?? registro.descripcion ?? "").trim().toLowerCase();
     if (nombre && fs.some((f) => String(f.nombre ?? "").trim().toLowerCase() === nombre && f[idCampo] !== registro[idCampo]))
@@ -40,6 +46,7 @@ export const registroRepository = {
   },
   async cambiarEstado(tipo: TipoRegistro, id: Registro[string], estado: "A" | "I", idCampo = "id"): Promise<void> {
     if (remoto(tipo)) return registroPerseo.cambiarEstado(tipo, id, estado);
+    exigirDemo();
     const fs = datos[tipo] ?? [];
     if (!fs.some((f) => f[idCampo] === id)) throw new ServerApiError({ message: "El registro no existe.", status: 404 });
     datos[tipo] = fs.map((f) => (f[idCampo] === id ? { ...f, estado } : f));

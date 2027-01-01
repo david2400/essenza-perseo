@@ -1,27 +1,28 @@
 "use client";
 
-import { Pagina, Tarjeta, col, type Registro } from "@/components/perseo";
+import { Aviso, Pagina, Tarjeta, col, type Registro } from "@/components/perseo";
 import { CatalogoRemoto } from "@/modules/shared";
 
-/** Ciudades y centros de trabajo ARL. */
-export function CiudadesManager({ datos, demo = true }: { datos: Record<"ciudades" | "centros-trabajo" | "tarifas-arl", Registro[]>; demo?: boolean }) {
+/** Municipios (solo consulta, de parametros) y centros de trabajo ARL. `ciudades` es null si parametros no responde. */
+export function CiudadesManager({ datos, ciudades, demo = true }: { datos: Record<"centros-trabajo" | "tarifas-arl", Registro[]>; ciudades: Registro[] | null; demo?: boolean }) {
   const tarifas = datos["tarifas-arl"].map((t) => ({ valor: String(t.nombre), texto: `${t.nombre} · ${String(t.porcentaje).replace(".", ",")}%` }));
   return (
     <Pagina eyebrow='Tablas' titulo='Ciudades y centros de trabajo' demo={demo}>
       <div className='grid gap-4 xl:grid-cols-2'>
         <Tarjeta titulo='Ciudades'>
+          {ciudades ? (
           <CatalogoRemoto
             tipo='ciudades'
             singular='la ciudad'
-            filas={datos.ciudades}
+            filas={ciudades}
+            sin={["crear", "editar", "inactivar", "activar"]}
+            nota='Son los municipios del catálogo general de parámetros. Aquí solo se consultan.'
             columnas={[col.codigo("id", "Código DANE"), col.texto("nombre", "Nombre"), col.texto("departamento", "Departamento"), col.texto("pais", "País")]}
-            campos={[
-              { id: "id", etiqueta: "Código DANE", requerido: true },
-              { id: "nombre", etiqueta: "Nombre", requerido: true },
-              { id: "departamento", etiqueta: "Departamento", requerido: true },
-              { id: "pais", etiqueta: "País", requerido: true },
-            ]}
+            campos={[]}
           />
+          ) : (
+            <Aviso tono='advertencia'>No fue posible consultar los municipios. Intente de nuevo en unos minutos.</Aviso>
+          )}
         </Tarjeta>
         <Tarjeta titulo='Centros de trabajo ARL'>
           <CatalogoRemoto

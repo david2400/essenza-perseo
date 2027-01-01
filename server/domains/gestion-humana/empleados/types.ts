@@ -101,6 +101,10 @@ export interface IOpcion {
 export interface IListasIdentidad {
   estadosCiviles: IOpcion[];
   tiposDocumento: IOpcion[];
+  /** Para los contactos de emergencia; vacío si el catálogo no tiene datos o no responde. */
+  parentescos: IOpcion[];
+  /** Pertenencia étnica; vacío si el catálogo no tiene datos o no responde. */
+  etnias: IOpcion[];
 }
 /** Listas de los formularios de familia y estudios (incluyen inactivos, para mostrar lo ya guardado). */
 export interface IOpcionesHojaVida {
@@ -216,6 +220,20 @@ export interface IHojaVida {
 export interface IFotoEmpleado {
   src: string | null;
   disponible: boolean;
+}
+
+/** País de parametros para el lugar de nacimiento y de expedición. */
+export interface IPais {
+  id: string;
+  /** ISO de dos letras ("VE"). */
+  iso: string;
+  nombre: string;
+  /** Colombia: su ciudad se elige por departamento y municipio. */
+  nacional: boolean;
+}
+export interface ICiudadPais {
+  id: string;
+  nombre: string;
 }
 
 /** Datos del formulario de creación/edición (wizard). */

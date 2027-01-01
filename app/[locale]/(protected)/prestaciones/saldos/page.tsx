@@ -7,7 +7,7 @@ import { modoDemo } from "@/server/lib/fuente-datos";
 import { getEmpleadosResumen, type IEmpleadoResumen } from "@/server/domains/gestion-humana/empleados";
 import { SaldosManager } from "@/modules/prestaciones/saldos";
 
-export const metadata: Metadata = { title: "Saldos de prestaciones por contrato" };
+export const metadata: Metadata = { title: "Saldos de prestaciones" };
 
 export default async function SaldosPage() {
   let empleados: IEmpleadoResumen[];

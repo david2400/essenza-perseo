@@ -3,7 +3,7 @@
 import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
 import { catalogoContableRepository as repo } from "./repository";
-import type { IDistribucion, IGrupoConceptos, IGrupoConceptosDetalle, INuevaDistribucion } from "./types";
+import type { IDistribucion, IGrupoConceptos, IGrupoConceptosDetalle, INuevaDistribucion, IPlanCuentas, IPlanCuentasDetalle, IPlanCuentasForm } from "./types";
 
 async function ejecutar<T>(f: () => Promise<T>): Promise<ActionResult<T>> {
   try {
@@ -13,6 +13,16 @@ async function ejecutar<T>(f: () => Promise<T>): Promise<ActionResult<T>> {
   }
 }
 
+export async function planCuentasAction(codigo: number): Promise<ActionResult<IPlanCuentasDetalle>> {
+  return ejecutar(() => repo.plan(codigo));
+}
+/** `codigo` null crea el plan. */
+export async function guardarPlanCuentasAction(codigo: number | null, d: IPlanCuentasForm): Promise<ActionResult<IPlanCuentas>> {
+  return ejecutar(() => repo.guardarPlan(codigo, d));
+}
+export async function inactivarPlanCuentasAction(codigo: number): Promise<ActionResult<IPlanCuentas[]>> {
+  return ejecutar(() => repo.inactivarPlan(codigo));
+}
 export async function grupoConceptosAction(codigo: number): Promise<ActionResult<IGrupoConceptosDetalle>> {
   return ejecutar(() => repo.grupo(codigo));
 }

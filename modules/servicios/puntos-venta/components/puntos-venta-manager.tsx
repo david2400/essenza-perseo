@@ -98,7 +98,7 @@ export function PuntosVentaManager({ demo = true, puntos: p0, creditos: c0, rang
           <article key={p.id} className='rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-xs)]'>
             <header className='flex items-start justify-between gap-3'>
               <div className='min-w-0'>
-                <h3 className='truncate text-sm font-semibold text-foreground'>{p.nombre}</h3>
+                <h2 className='truncate text-sm font-semibold text-foreground'>{p.nombre}</h2>
                 <p className='text-xs text-muted-foreground'>
                   {p.caja} · <span className='font-mono'>{p.ip}</span> · {p.usuario}
                 </p>

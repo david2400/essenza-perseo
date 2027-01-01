@@ -1,5 +1,6 @@
 import "server-only";
-import { cache } from "react";
 import { prenominaRepository } from "./repository";
+import type { IFiltroPrenomina } from "./types";
 
-export const getPrenomina = cache(() => prenominaRepository.filas());
+export const getPrenomina = (filtro: IFiltroPrenomina) => prenominaRepository.filas(filtro);
+export const getFrecuenciasPago = () => prenominaRepository.frecuencias();

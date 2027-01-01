@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Boton, Campo, Entrada, Formulario, Pagina, Pestanas, Pill, Tarjeta } from "@/components/perseo";
+import { Boton, Campo, Entrada, Formulario, Pagina, Pill, Segmentos, Tarjeta } from "@/components/perseo";
 import { guardarParametrosNominaServerAction } from "@/app/[locale]/(protected)/configuracion/parametros/actions";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { IParametroNomina, IParametrosAnio } from "../models/parametros.interface";
@@ -30,9 +30,7 @@ export function ParametrosManager({ demo = true, initialData }: { demo?: boolean
       demo={demo}
       acciones={
         <>
-          <Pestanas variante='segmentos' valor={anio} alCambiar={setAnio} items={anios.map((a) => ({ valor: String(a.anio), texto: String(a.anio) }))}>
-            <span />
-          </Pestanas>
+          <Segmentos etiqueta='Año' valor={anio} alCambiar={setAnio} items={anios.map((a) => ({ valor: String(a.anio), texto: String(a.anio) }))} />
           {actual.vigente ? <Pill tono='exito'>Vigente</Pill> : <Pill>Histórico</Pill>}
           <Boton variante='primario' disabled={!actual.vigente || !cambiado} onClick={guardar}>
             Guardar cambios

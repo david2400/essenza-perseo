@@ -59,6 +59,37 @@ export interface INuevaDistribucion {
   detalle: ILineaDistribucion[];
 }
 
+/** Plan de cuentas que aplica (PucAfecta del PHP); el código es el que guarda la hoja de vida del empleado. */
+export interface IPlanCuentas {
+  codigo: number;
+  nombre: string;
+}
+/** Grupo de conceptos, o concepto sin grupo (con abreviado), al que se le asigna una cuenta. */
+export interface IFilaPlan {
+  grupoId: number;
+  abreviado: string;
+  nombre: string;
+}
+/** Cuentas de una fila del plan (PucAfectaDetalle). Sin cuenta, la fila no se guarda. */
+export interface ILineaPlan {
+  grupoId: number;
+  abreviado: string;
+  cuenta: string;
+  naturaleza: "" | "D" | "C";
+  centro: string;
+  subcentro: string;
+  contrapartida: string;
+  centroContrapartida: string;
+  subcentroContrapartida: string;
+}
+export interface IPlanCuentasDetalle extends IPlanCuentas {
+  lineas: ILineaPlan[];
+}
+export interface IPlanCuentasForm {
+  nombre: string;
+  lineas: ILineaPlan[];
+}
+
 export interface IConceptoContable {
   id: number;
   codigo: string;

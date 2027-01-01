@@ -4,8 +4,9 @@ import { handleError } from "@/server/lib/handlers";
 import type { ActionResult } from "@/server/lib/types/action.type";
 import { empleadoRepository } from "./repository";
 import { recortarEmpleados } from "./lista";
+import { ciudadesDePais } from "./lugares";
 import { buscarProfesiones } from "./profesiones";
-import type { IConyugeForm, IEmpleado, IEmpleadoEncontrado, IEmpleadoForm, IEstudioForm, IPersonaACargoForm, IProfesion, IResultadoFamilia } from "./types";
+import type { ICiudadPais, IConyugeForm, IEmpleado, IEmpleadoEncontrado, IEmpleadoForm, IEstudioForm, IPersonaACargoForm, IProfesion, IResultadoFamilia } from "./types";
 
 export async function guardarEmpleadoAction(datos: IEmpleadoForm, id?: number): Promise<ActionResult<IEmpleado>> {
   try {
@@ -83,6 +84,15 @@ export async function inactivarFamiliarAction(empleadoId: number, recurso: "depe
   try {
     await empleadoRepository.inactivarFamiliar(empleadoId, recurso, id);
     return { success: true, data: true };
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+/** Ciudades de un país distinto de Colombia (`/catalogs/countries/{id}/cities`). */
+export async function ciudadesPaisAction(pais: string): Promise<ActionResult<ICiudadPais[]>> {
+  try {
+    return { success: true, data: await ciudadesDePais(pais) };
   } catch (error) {
     return handleError(error);
   }

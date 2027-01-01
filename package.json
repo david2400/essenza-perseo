@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start -p 3020",
     "lint": "next lint --max-warnings 0",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "node --import ./tests/registrar.mjs --test tests/formato.test.ts tests/prestamos.test.ts tests/reglas-familia.test.ts tests/saldos.test.ts tests/servidor.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^4.0.0",

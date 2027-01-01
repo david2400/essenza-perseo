@@ -1,85 +1,123 @@
 import "server-only";
 
 import { perseoFetch } from "@/server/lib/server-fetch";
-import { listaCruda, nombreDe, txt, type Dto } from "@/server/lib/perseo-catalogos";
+import { idDe, listaCruda, txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { ServerApiError } from "@/server/lib/types";
 import { identidadEmpleados } from "@/server/domains/gestion-humana/empleados/perseo";
-import { periodoPerseo } from "@/server/domains/nomina/periodos/perseo";
-import type { IDetalleNomina, IPrenominaFila } from "./types";
+import type { IDetalleNomina, IExcluidoPrenomina, IFiltroPrenomina, IPrenominaFila, IResultadoPrenomina } from "./types";
 
 /**
- * Prenómina del periodo en curso contra perseo_java:
- * - Filas: `/api/payroll/settlements?payrollPeriodId=` (una liquidación por empleado).
- * - Detalle: `/api/payroll/settlements/{id}/details` (líneas por concepto).
- * - Generar: `POST /api/payroll/runs` (corrida de nómina del año, mes y quincena del periodo).
+ * Prenómina contra perseo_java (Prenomina_controller.php):
+ * - Lista: `/api/payroll/runs/entries` (lo generado o lo asentado del periodo, por empleado).
+ * - Detalle: `/api/payroll/runs/entries/lines` (líneas por concepto).
+ * - Generar: `POST /api/payroll/runs`; asentar: `/runs/post`; desasentar: `/runs/unpost`.
  */
 const n = (v: unknown) => Number(v ?? 0);
 
-async function liquidaciones(): Promise<{ periodoId: number; filas: Dto[] }> {
-  const p = await periodoPerseo.actual();
-  return { periodoId: p.id, filas: (await perseoFetch.get<Dto[]>("/payroll/settlements", { params: { payrollPeriodId: p.id } })).filter((s) => s.status !== "ANULADA") };
+const MOTIVO: Record<string, string> = {
+  EXPIRED_CONTRACT: "Contrato vencido.",
+  NO_PREVIOUS_PAYROLL: "No tiene nómina anterior.",
+};
+
+const periodo = (f: IFiltroPrenomina) => ({ year: f.anio, month: f.mes, period: f.quincena });
+const origen = (f: IFiltroPrenomina) => (f.origen === "asentada" ? "POSTED" : "DRAFT");
+
+/** Id del catálogo a partir del nombre elegido; falla si ya no existe, para no consultar ni generar de más. */
+async function idFiltro(ruta: string, nombre: string, etiqueta: string): Promise<number | undefined> {
+  if (!nombre) return undefined;
+  const id = await idDe(ruta, nombre);
+  if (id === null) throw new ServerApiError({ message: `${etiqueta} "${nombre}" ya no está en el catálogo. Recargue la página.`, status: 409 });
+  return id;
+}
+
+async function filtros(f: IFiltroPrenomina) {
+  const [unidad, area, cargo, frecuencia] = await Promise.all([
+    idFiltro("/catalogs/business-units", f.unidad, "La unidad"),
+    idFiltro("/catalogs/areas", f.area, "El área"),
+    idFiltro("/catalogs/job-positions", f.cargo, "El cargo"),
+    idFiltro("/catalogs/payment-frequencies", f.frecuencia, "La frecuencia"),
+  ]);
+  return { unidad, area, cargo, frecuencia };
 }
 
 export const prenominaPerseo = {
-  async filas(): Promise<IPrenominaFila[]> {
-    const [{ periodoId, filas }, ident, contratos, novedades] = await Promise.all([
-      liquidaciones(),
-      identidadEmpleados(),
-      perseoFetch.get<Dto[]>("/payroll/contracts"),
-      perseoFetch.get<Dto[]>("/payroll/novelties").catch(() => [] as Dto[]),
-    ]);
-    const novPeriodo = novedades.filter((x) => x.payroll_period_id === periodoId && x.status !== "RECHAZADA" && x.status !== "ANULADA");
-    return Promise.all(
-      filas.map(async (s) => {
-        const c = contratos.find((x) => x.id === s.contract_id);
-        const quien = ident.get(s.employee_id as number);
-        return {
-          empleadoId: s.employee_id as number,
-          cedula: quien?.cedula ?? "",
-          nombre: quien?.nombre ?? "",
-          cargo: c ? (await nombreDe("/catalogs/job-positions", c.job_position_id)) || txt(c.position) : "",
-          area: c ? await nombreDe("/catalogs/areas", c.area_id) : "",
-          salario: n(c?.salary),
-          // Días y horas salen del detalle por concepto; el resumen de la liquidación no los trae.
-          dias: 0,
-          horasExtras: 0,
-          devengado: n(s.gross_earnings),
-          deducido: n(s.total_deductions),
-          neto: n(s.net_pay),
-          novedades: novPeriodo.filter((x) => x.contract_id === s.contract_id).length,
-        };
+  async frecuencias(): Promise<string[]> {
+    return (await listaCruda("/catalogs/payment-frequencies")).filter((x) => x.active !== false).map((x) => txt(x.name));
+  },
+  async filas(f: IFiltroPrenomina): Promise<IPrenominaFila[]> {
+    const x = await filtros(f);
+    const [filas, ident] = await Promise.all([
+      perseoFetch.get<Dto[]>("/payroll/runs/entries", {
+        params: { ...periodo(f), status: origen(f), employeeId: f.empleadoId ?? undefined, businessUnitId: x.unidad, areaId: x.area, jobPositionId: x.cargo, paymentFrequencyId: x.frecuencia },
       }),
-    );
+      identidadEmpleados(),
+    ]);
+    return filas.map((r) => ({
+      empleadoId: r.employee_id as number,
+      contratoId: n(r.contract_id),
+      cedula: txt(r.document_number),
+      nombre: ident.get(r.employee_id as number)?.nombre ?? "",
+      cargo: txt(r.job_position),
+      area: txt(r.area),
+      tipoContrato: txt(r.contract_type),
+      salario: n(r.salary),
+      devengado: n(r.earned_amount),
+      deducido: n(r.deducted_amount),
+      neto: n(r.net_amount),
+      novedades: n(r.novelty_count),
+    }));
   },
-  async detalle(empleadoId: number): Promise<IDetalleNomina[]> {
-    const { filas } = await liquidaciones();
-    const s = filas.find((x) => x.employee_id === empleadoId);
-    if (!s) throw new ServerApiError({ message: "El empleado no está en la prenómina.", status: 404 });
-    const [lineas, conceptos] = await Promise.all([perseoFetch.get<Dto[]>(`/payroll/settlements/${s.id}/details`), listaCruda("/payroll/concepts")]);
-    return lineas
-      .filter((l) => l.type === "DEVENGADO" || l.type === "DEDUCCION")
-      .map((l) => {
-        const c = conceptos.find((x) => x.id === l.concept_id);
-        const deduccion = l.type === "DEDUCCION";
-        return {
-          concepto: c ? `${txt(c.code)} · ${txt(c.name)}` : txt(l.concept_id),
-          tipo: deduccion ? "Deducción" : "Devengo",
-          horas: c?.calculation_type === "FORMULA_HORAS" ? n(l.quantity) : 0,
-          cantidad: n(l.quantity),
-          porcentaje: n(l.rate),
-          salarioAplica: n(l.base),
-          devengado: deduccion ? 0 : n(l.value),
-          deducido: deduccion ? n(l.value) : 0,
-          idNovedad: null,
-          cuota: "",
-          base: n(l.base),
-          centroCosto: txt(l.calculation_reference),
-        };
-      });
+  async detalle(f: IFiltroPrenomina, empleadoId: number, contratoId: number): Promise<IDetalleNomina[]> {
+    const lineas = await perseoFetch.get<Dto[]>("/payroll/runs/entries/lines", {
+      params: { ...periodo(f), status: origen(f), employeeId: empleadoId, contractId: contratoId || undefined },
+    });
+    return lineas.map((l) => ({
+      concepto: `${txt(l.concept_code)} · ${txt(l.concept_name)}`,
+      tipo: n(l.deducted_amount) > 0 ? "Deducción" : "Devengo",
+      horas: n(l.base_hour),
+      cantidad: n(l.quantity),
+      porcentaje: 0,
+      salarioAplica: n(l.base_salary),
+      devengado: n(l.earned_amount),
+      deducido: n(l.deducted_amount),
+      idNovedad: (l.novelty_id as number) ?? null,
+      cuota: txt(l.installment),
+      base: n(l.base_salary),
+      centroCosto: txt(l.cost_center_code),
+    }));
   },
-  async generar(): Promise<IPrenominaFila[]> {
-    const p = await periodoPerseo.actual();
-    await perseoFetch.post("/payroll/runs", { year: p.anio, month: p.mes, period: p.quincena });
-    return prenominaPerseo.filas();
+  async generar(f: IFiltroPrenomina): Promise<IResultadoPrenomina> {
+    const x = await filtros(f);
+    // Con empleado, el PHP no usa los demás filtros.
+    const alcance = f.empleadoId
+      ? { employee_id: f.empleadoId }
+      : { business_unit_id: x.unidad, area_id: x.area, job_position_id: x.cargo, payment_frequency_id: x.frecuencia };
+    const corrida = await perseoFetch.post<Dto>("/payroll/runs", { ...periodo(f), ...alcance });
+    const [errores, excluidos, ident] = await Promise.all([
+      n(corrida.failed_count) ? perseoFetch.get<Dto[]>(`/payroll/runs/${corrida.id}/errors`) : [],
+      f.empleadoId
+        ? []
+        : perseoFetch.get<Dto[]>("/payroll/runs/exclusions", {
+            params: { ...periodo(f), businessUnitId: x.unidad, areaId: x.area, jobPositionId: x.cargo, paymentFrequencyId: x.frecuencia },
+          }),
+      identidadEmpleados(),
+    ]);
+    const nombre = (id: unknown) => ident.get(id as number)?.nombre ?? `Empleado ${txt(id)}`;
+    const fuera: IExcluidoPrenomina[] = [
+      ...errores.map((e) => ({ nombre: nombre(e.employee_id), motivo: txt(e.message) })),
+      ...excluidos.map((e) => ({ nombre: txt(e.full_name) || nombre(e.employee_id), motivo: MOTIVO[txt(e.reason)] ?? txt(e.reason) })),
+    ];
+    return { filas: await prenominaPerseo.filas(f), procesados: n(corrida.processed_count), excluidos: fuera };
+  },
+  async asentar(f: IFiltroPrenomina, empleadoId: number): Promise<IPrenominaFila[]> {
+    const r = await perseoFetch.post<Dto>("/payroll/runs/post", { ...periodo(f), employee_id: empleadoId });
+    const error = (r.errors as Dto[] | undefined)?.[0];
+    if (error) throw new ServerApiError({ message: txt(error.message), status: 409 });
+    if (!n(r.posted)) throw new ServerApiError({ message: "No hay prenómina para asentar de este empleado.", status: 409 });
+    return prenominaPerseo.filas(f);
+  },
+  async desasentar(f: IFiltroPrenomina, empleadoId: number, contratoId: number): Promise<IPrenominaFila[]> {
+    await perseoFetch.post<Dto>(`/payroll/runs/unpost?employeeId=${empleadoId}&contractId=${contratoId}`, {});
+    return prenominaPerseo.filas(f);
   },
 };

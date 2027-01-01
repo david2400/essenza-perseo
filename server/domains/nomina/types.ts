@@ -60,29 +60,6 @@ export interface INovedad {
   estado: "Pendiente" | "Aprobada" | "Rechazada" | "Aplicada" | "Anulada";
 }
 
-export interface INovedadForm {
-  empleadoId: number;
-  conceptoId: string;
-  fechaInicial: string;
-  fechaFinal?: string | null;
-  cantidad?: number;
-  valor?: number;
-  documento?: string;
-  observacion?: string;
-  /** Datos específicos de incapacidad, embargo o vacaciones. */
-  detalle?: Record<string, string | number | boolean>;
-}
-
-export interface IPlanoDdnFila {
-  fila: number;
-  cedula: string;
-  nombre: string;
-  concepto: string;
-  valor: number;
-  cuotas: number;
-  resultado: string;
-}
-
 export interface IPrenominaFila {
   empleadoId: number;
   cedula: string;
@@ -90,12 +67,38 @@ export interface IPrenominaFila {
   cargo: string;
   area: string;
   salario: number;
-  dias: number;
-  horasExtras: number;
   devengado: number;
   deducido: number;
   neto: number;
   novedades: number;
+  /** Último contrato en la prenómina; el de la línea en la nómina asentada. */
+  contratoId: number;
+  tipoContrato: string;
+}
+
+/** Filtros de Prenómina (Prenomina_view.php): periodo, origen y a quién incluye. "" o null = todos. */
+export interface IFiltroPrenomina {
+  origen: "prenomina" | "asentada";
+  anio: number;
+  mes: number;
+  quincena: 1 | 2;
+  empleadoId: number | null;
+  unidad: string;
+  area: string;
+  cargo: string;
+  frecuencia: string;
+}
+
+/** Personas que una generación o un asiento dejó por fuera, con su motivo. */
+export interface IExcluidoPrenomina {
+  nombre: string;
+  motivo: string;
+}
+
+export interface IResultadoPrenomina {
+  filas: IPrenominaFila[];
+  procesados: number;
+  excluidos: IExcluidoPrenomina[];
 }
 
 export interface IDetalleNomina {

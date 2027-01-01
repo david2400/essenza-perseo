@@ -82,7 +82,7 @@ export function FechasCierreManager({ demo = true, filtroInicial, inicial, jorna
     { id: "p", titulo: "Quincena", valor: (x) => x.periodo, celda: (x) => (x.periodo ? num(x.periodo) : "—"), alinear: "der" },
     { id: "i", titulo: "Inicio", valor: (x) => x.inicio, celda: (x) => fecha(x.inicio) },
     { id: "f", titulo: "Fin", valor: (x) => x.fin, celda: (x) => fecha(x.fin) },
-    { id: "e", titulo: "", valor: (x) => (x.inicio <= d && x.fin >= d ? 1 : 0), celda: (x) => (x.inicio <= d && x.fin >= d ? <Pill tono='exito'>Vigente</Pill> : null), ordenable: false },
+    { id: "e", titulo: "", tituloOculto: "Vigencia", valor: (x) => (x.inicio <= d && x.fin >= d ? 1 : 0), celda: (x) => (x.inicio <= d && x.fin >= d ? <Pill tono='exito'>Vigente</Pill> : null), ordenable: false },
   ];
 
   return (
@@ -159,7 +159,9 @@ export function FechasCierreManager({ demo = true, filtroInicial, inicial, jorna
                         {jEditor?.quincenal ? <th className='px-2 py-2 font-medium'>Quincena</th> : null}
                         <th className='px-2 py-2 font-medium'>Inicio</th>
                         <th className='px-2 py-2 font-medium'>Fin</th>
-                        <th />
+                        <th>
+                          <span className='sr-only'>Acciones</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody className='divide-y divide-border'>

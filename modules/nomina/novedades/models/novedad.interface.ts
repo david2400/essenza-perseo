@@ -1,1 +1,1 @@
-export type { IConceptoNomina, INovedad, INovedadForm, IPlanoDdnFila } from "@/server/domains/nomina/novedades/types";
+export type { IConceptoNovedad, IEmbargo, IFrecuencia, INovedadDatos, INovedadDetalle, INovedadNomina, IPlanoFila } from "@/server/domains/nomina/novedades/types";

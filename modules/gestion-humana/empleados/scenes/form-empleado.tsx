@@ -6,13 +6,16 @@ import { useRouter } from "@/shared/i18n/routing";
 import { cn } from "@repo/ui/utils";
 import { Aviso, Boton, Campo, Entrada, Formulario, Interruptor, Pagina, Pill, Selector, Tarjeta, notificar, cop } from "@/components/perseo";
 import { buscarAspiranteAprobadoServerAction, guardarEmpleadoServerAction, guardarFotoEmpleadoServerAction } from "@/app/[locale]/(protected)/empleados/actions";
+import { AvisoSinGuardar } from "@/modules/shared/components/aviso-sin-guardar";
 import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { SelectorUbicacion } from "@/modules/servicios/viaticos/components/ubicacion";
 import type { ICatalogos } from "@/server/domains/catalogos/types";
 import type { IUbicacion } from "@/server/domains/servicios/viaticos/types";
+import type { ILugarAspirante } from "@/server/domains/gestion-humana/aspirantes/types";
 import { CampoFoto } from "../components/campo-foto";
+import { SelectorLugar } from "../components/selector-lugar";
 import { ESTADOS_CIVILES, TIPOS_DOCUMENTO, codigoEstadoCivil, conGuardada, correoValido, esExtranjero, exigePareja } from "@/server/domains/gestion-humana/empleados/identidad";
-import type { IEmpleado, IFotoEmpleado, IListasIdentidad } from "../models/empleado.interface";
+import type { IEmpleado, IFotoEmpleado, IListasIdentidad, IPais } from "../models/empleado.interface";
 
 const PASOS = ["Identificación", "Datos personales", "Residencia y contacto", "Vinculación laboral", "Seguridad social", "Pago y nómina", "Confirmación"];
 
@@ -34,24 +37,34 @@ const SUBTIPOS = [
 
 /** Campos que el PHP exige a empleados no externos (validarCamposObligatoriosNoExternos), por paso. */
 const OBLIGATORIOS: Record<number, string[]> = {
-  0: ["tipoDocumento", "cedula"],
+  0: ["tipoEmpleado", "tipoDocumento", "cedula"],
   1: ["nombres", "apellidos", "sexo", "fechaNacimiento", "estadoCivil", "cabezaFamilia"],
-  2: ["direccion", "ciudad", "celular", "vivienda", "carro", "moto"],
-  3: ["tipoEmpleado", "empresa", "unidad", "area", "cargo", "jornada", "centro", "subcentro", "puc"],
+  2: ["direccion", "ciudad", "celular", "vivienda", "carro", "moto", "contacto1", "telefonoContacto1", "parentescoContacto1"],
+  3: ["empresa", "unidad", "area", "cargo", "jornada", "centro", "subcentro", "puc"],
   4: ["eps", "afp", "cesantias", "caja", "arl", "centroTrabajo"],
   5: ["banco", "tipoCuenta", "cuenta"],
 };
 /** Para externos (TipoEmpleado = 2) sólo aplican identificación, datos básicos y el contrato externo. */
 const OBLIGATORIOS_EXTERNO: Record<number, string[]> = {
-  0: ["tipoDocumento", "cedula"],
+  0: ["tipoEmpleado", "tipoDocumento", "cedula"],
   1: ["nombres", "apellidos", "sexo", "fechaNacimiento"],
-  3: ["tipoEmpleado", "cargo", "extInicio", "extFin", "extSalario"],
+  3: ["cargo", "extInicio", "extFin", "extSalario"],
 };
 
-/** Campos de departamento y municipio de cada paso. */
+/** Lugar del aspirante aprobado como campos del formulario. */
+const delAspirante = (l: ILugarAspirante | null | undefined, pais: string, depto: string, ciudad: string): Record<string, string> =>
+  l && l.ciudad !== null
+    ? { [pais]: l.pais, [depto]: l.departamento === null ? "" : String(l.departamento), [ciudad]: String(l.ciudad) }
+    : { [pais]: "", [depto]: "", [ciudad]: "" };
+
+/** Contactos de emergencia, como en el PHP (NombreContacto, 2 y 3). El primero es obligatorio, salvo para externos. */
+const CONTACTOS = [1, 2, 3];
+const SIN_PARENTESCOS = "No se puede continuar: el parentesco del primer contacto es obligatorio y la lista de parentescos está vacía o no responde. Regístrelos en el servicio de parámetros y recargue la página.";
+
+/** Campos de departamento (o país) y ciudad de cada paso: si se elige el primero, el segundo es obligatorio. */
 const UBICACIONES: Record<number, [string, string][]> = {
-  0: [["deptoExpedicion", "ciudadExpedicion"]],
-  1: [["deptoNacimiento", "ciudadNacimiento"]],
+  0: [["deptoExpedicion", "ciudadExpedicion"], ["paisExpedicion", "ciudadExpedicion"]],
+  1: [["deptoNacimiento", "ciudadNacimiento"], ["paisNacimiento", "ciudadNacimiento"]],
   2: [["deptoResidencia", "ciudad"]],
   3: [["deptoLabora", "ciudadLabora"]],
 };
@@ -62,6 +75,7 @@ export function FormEmpleado({
   empleado,
   catalogos,
   departamentos,
+  paises,
   listas,
   capacidad = null,
   foto,
@@ -70,6 +84,8 @@ export function FormEmpleado({
   empleado?: IEmpleado;
   catalogos: ICatalogos;
   departamentos: IUbicacion[];
+  /** Países para el lugar de nacimiento y de expedición; vacío = solo Colombia. */
+  paises: IPais[];
   /** Estados civiles y tipos de documento de parametros. */
   listas: IListasIdentidad;
   /** Capacidad de crédito calculada por Perseo; null si no se pudo consultar. */
@@ -124,6 +140,7 @@ export function FormEmpleado({
         }
       : { tipoDocumento: listas.tiposDocumento.some((o) => o.valor === "CC" && o.activo) ? "CC" : "", subtipo: "00", tipoEmpleado: "Planta", empresa: "Comfenalco Quindío", caja: catalogos.cajas[0] ?? "", riesgo: "1" },
   );
+  const inicial = React.useRef(d);
   const guardadoCivil = empleado ? empleado.formulario?.estadoCivil ?? codigoEstadoCivil(empleado.estadoCivil) : "";
   const [errores, setErrores] = React.useState<Record<string, boolean>>({});
   const [precarga, setPrecarga] = React.useState<string | null>(null);
@@ -137,6 +154,12 @@ export function FormEmpleado({
     ciudad: v(ciudad) ? Number(v(ciudad)) : null,
     alCambiar: (a: number | null, b: number | null) => setD((x) => ({ ...x, [depto]: a === null ? "" : String(a), [ciudad]: b === null ? "" : String(b) })),
   });
+  const lugar = (pais: string, depto: string, ciudad: string) => ({
+    ...ubicacion(depto, ciudad),
+    paises,
+    pais: v(pais),
+    alCambiar: (p: string, a: number | null, b: number | null) => setD((x) => ({ ...x, [pais]: p, [depto]: a === null ? "" : String(a), [ciudad]: b === null ? "" : String(b) })),
+  });
   const err = (k: string) => (errores[k] ? "Campo obligatorio." : undefined);
 
   /**
@@ -149,7 +172,23 @@ export function FormEmpleado({
     const asp = await ejecutarAccion(() => buscarAspiranteAprobadoServerAction(ced));
     if (asp) {
       const [n1 = "", n2 = "", a1 = "", a2 = ""] = asp.nombre1 ? [asp.nombre1, asp.nombre2, asp.apellido1, asp.apellido2] : asp.nombre.split(" ");
-      setD((x) => ({ ...x, nombres: `${n1} ${n2}`.trim(), apellidos: `${a1} ${a2}`.trim(), celular: asp.celular, correo: asp.correo, fechaNacimiento: asp.fechaNacimiento, cargo: asp.vacante }));
+      setD((x) => ({ ...x, nombres: `${n1} ${n2}`.trim(), apellidos: `${a1} ${a2}`.trim(), celular: asp.celular, correo: asp.correo, fechaNacimiento: asp.fechaNacimiento, cargo: asp.vacante,
+        ...delAspirante(asp.lugarExpedicion, "paisExpedicion", "deptoExpedicion", "ciudadExpedicion"),
+        ...delAspirante(asp.lugarNacimiento, "paisNacimiento", "deptoNacimiento", "ciudadNacimiento"),
+        ...(asp.ciudadId != null && asp.departamentoId != null ? { deptoResidencia: String(asp.departamentoId), ciudad: String(asp.ciudadId) } : { deptoResidencia: "", ciudad: "" }),
+        ...(asp.tipoDocumento ? { tipoDocumento: asp.tipoDocumento } : {}),
+        fechaExpedicion: asp.fechaExpedicion ?? "",
+        sexo: asp.sexo === "F" || asp.sexo === "M" ? asp.sexo : "",
+        direccion: asp.direccion ?? "",
+        barrio: asp.barrio ?? "",
+        rh: asp.rh ?? "",
+        estadoCivil: codigoEstadoCivil(asp.estadoCivil ?? ""),
+        etniaCodigo: asp.etniaCodigo ?? "",
+        contacto1: asp.contacto1 ?? "", telefonoContacto1: asp.telefonoContacto1 ?? "", parentescoContacto1: asp.parentesco1 ?? "",
+        contacto2: asp.contacto2 ?? "", telefonoContacto2: asp.telefonoContacto2 ?? "", parentescoContacto2: asp.parentesco2 ?? "",
+        // Una administradora que ya no está en la lista se deja para elegir.
+        eps: EPS.includes(asp.eps ?? "") ? asp.eps! : "",
+        afp: AFP.includes(asp.afp ?? "") ? asp.afp! : "" }));
       setPrecarga("aspirante");
     } else setPrecarga(null);
   };
@@ -161,13 +200,19 @@ export function FormEmpleado({
   };
 
   const siguiente = () => {
-    const faltan = requeridos(paso).filter((k) => !v(k));
+    const faltan = requeridos(paso).filter((k) => !v(k).trim());
     // Un departamento sin municipio no se puede guardar.
     for (const [depto, ciudad] of UBICACIONES[paso] ?? []) if (v(depto) && !v(ciudad) && !faltan.includes(ciudad)) faltan.push(ciudad);
+    // Nombre y teléfono del contacto van juntos: access_control exige los dos.
+    if (paso === 2)
+      for (const n of CONTACTOS)
+        if (v(`contacto${n}`).trim() || v(`telefonoContacto${n}`).trim() || v(`parentescoContacto${n}`))
+          for (const k of [`contacto${n}`, `telefonoContacto${n}`]) if (!v(k).trim() && !faltan.includes(k)) faltan.push(k);
+    const sinParentescos = faltan.includes("parentescoContacto1") && !listas.parentescos.some((o) => o.activo);
     const correoMalo = paso === 2 && !correoValido(v("correo"));
     setErrores(Object.fromEntries([...faltan, ...(correoMalo ? ["correo"] : [])].map((k) => [k, true])));
     if (faltan.length) {
-      notificar(`Faltan ${faltan.length} campo(s) obligatorio(s) en este paso.`, "error");
+      notificar(sinParentescos ? SIN_PARENTESCOS : `Faltan ${faltan.length} campo(s) obligatorio(s) en este paso.`, "error");
       return;
     }
     if (correoMalo) {
@@ -201,6 +246,7 @@ export function FormEmpleado({
       descripcion='Los campos con * son obligatorios. Para empleados externos se crea un contrato externo con fecha de inicio, fin y salario.'
       demo={demo}
       ancho='7xl'>
+      <AvisoSinGuardar activo={d !== inicial.current || fotoNueva !== null} />
       {precarga === "aspirante" ? (
         <Aviso tono='info' icono={HiOutlineSparkles} titulo={`Cédula ${Number(v("cedula")).toLocaleString("es-CO")} encontrada en hoja de vida de aspirantes`}>
           Se precargaron los datos del aspirante. Al guardar, el aspirante queda en estado Contratado.
@@ -238,6 +284,10 @@ export function FormEmpleado({
           <Tarjeta titulo={`${paso + 1}. ${PASOS[paso]}`}>
             {paso === 0 ? (
               <Formulario columnas={3}>
+                {/* Va primero porque decide qué se exige en los pasos siguientes (en el PHP todo está en una sola página). */}
+                <Campo etiqueta='Tipo de empleado' requerido error={err("tipoEmpleado")}>
+                  <Selector value={v("tipoEmpleado")} onChange={set("tipoEmpleado")} opciones={["Planta", "Externo", "Aprendiz"]} />
+                </Campo>
                 <Campo etiqueta='Tipo de documento' requerido error={err("tipoDocumento")}>
                   <Selector value={v("tipoDocumento")} onChange={set("tipoDocumento")} opciones={conGuardada(listas.tiposDocumento, TIPOS_DOCUMENTO, empleado?.tipoDocumento ?? "")} vacio='Seleccione…' />
                 </Campo>
@@ -248,7 +298,7 @@ export function FormEmpleado({
                   <Entrada type='date' value={v("fechaExpedicion")} onChange={set("fechaExpedicion")} />
                 </Campo>
                 <Campo etiqueta='Ciudad de expedición' error={err("ciudadExpedicion")}>
-                  <SelectorUbicacion etiqueta='Ciudad de expedición' departamentos={departamentos} {...ubicacion("deptoExpedicion", "ciudadExpedicion")} />
+                  <SelectorLugar etiqueta='Ciudad de expedición' departamentos={departamentos} {...lugar("paisExpedicion", "deptoExpedicion", "ciudadExpedicion")} />
                 </Campo>
                 {esExtranjero(v("tipoDocumento")) ? (
                   <Campo etiqueta='Fecha de vencimiento del documento' ayuda='Se notifica a gestión humana antes del vencimiento.'>
@@ -271,7 +321,7 @@ export function FormEmpleado({
                   <Entrada type='date' value={v("fechaNacimiento")} onChange={set("fechaNacimiento")} />
                 </Campo>
                 <Campo etiqueta='Ciudad de nacimiento' error={err("ciudadNacimiento")}>
-                  <SelectorUbicacion etiqueta='Ciudad de nacimiento' departamentos={departamentos} {...ubicacion("deptoNacimiento", "ciudadNacimiento")} />
+                  <SelectorLugar etiqueta='Ciudad de nacimiento' departamentos={departamentos} {...lugar("paisNacimiento", "deptoNacimiento", "ciudadNacimiento")} />
                 </Campo>
                 <Campo etiqueta='Estado civil' requerido={!externo} error={err("estadoCivil")}>
                   <Selector value={v("estadoCivil")} onChange={set("estadoCivil")} opciones={conGuardada(listas.estadosCiviles, ESTADOS_CIVILES, guardadoCivil)} vacio='Seleccione…' />
@@ -287,12 +337,9 @@ export function FormEmpleado({
                 <Campo etiqueta='Tipo sanguíneo'>
                   <Selector value={v("rh")} onChange={set("rh")} opciones={["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"]} vacio='Seleccione…' />
                 </Campo>
-                {/* Con datos reales no se muestra: faltan los códigos del catálogo PertenenciaEtnica y lo elegido se perdería. */}
-                {demo ? (
-                  <Campo etiqueta='Pertenencia étnica'>
-                    <Selector value={v("etnia")} onChange={set("etnia")} opciones={["Ninguna", "Indígena", "Afrocolombiano", "Raizal", "Palenquero", "Rrom"]} vacio='Seleccione…' />
-                  </Campo>
-                ) : null}
+                <Campo etiqueta='Pertenencia étnica' ayuda={listas.etnias.length ? undefined : "La lista de pertenencia étnica está vacía o no responde."}>
+                  <Selector value={v("etniaCodigo")} onChange={set("etniaCodigo")} opciones={conGuardada(listas.etnias, [], v("etniaCodigo"))} vacio='Seleccione…' />
+                </Campo>
                 <CampoFoto actual={foto} nueva={fotoNueva} alCambiar={setFotoNueva} />
               </Formulario>
             ) : paso === 2 ? (
@@ -324,13 +371,28 @@ export function FormEmpleado({
                 <Campo etiqueta='¿Posee moto?' requerido={!externo} error={err("moto")}>
                   <Selector value={v("moto")} onChange={set("moto")} opciones={["Sí", "No"]} vacio='Seleccione…' />
                 </Campo>
+                {CONTACTOS.map((n) => (
+                  <div key={n} className='grid gap-4 sm:col-span-2 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3'>
+                    <Campo etiqueta={`Contacto de emergencia ${n}`} requerido={n === 1 && !externo} error={err(`contacto${n}`)}>
+                      <Entrada maxLength={50} value={v(`contacto${n}`)} onChange={set(`contacto${n}`)} />
+                    </Campo>
+                    <Campo etiqueta={`Teléfono del contacto ${n}`} requerido={n === 1 && !externo} error={err(`telefonoContacto${n}`)}>
+                      <Entrada inputMode='tel' maxLength={15} value={v(`telefonoContacto${n}`)} onChange={set(`telefonoContacto${n}`)} />
+                    </Campo>
+                    <Campo etiqueta={`Parentesco del contacto ${n}`} requerido={n === 1 && !externo} error={err(`parentescoContacto${n}`)} ayuda={listas.parentescos.length ? undefined : "La lista de parentescos está vacía o no responde."}>
+                      <Selector
+                        value={v(`parentescoContacto${n}`)}
+                        onChange={set(`parentescoContacto${n}`)}
+                        opciones={listas.parentescos.filter((o) => o.activo || o.valor === v(`parentescoContacto${n}`))}
+                        vacio='Seleccione…'
+                      />
+                    </Campo>
+                  </div>
+                ))}
               </Formulario>
             ) : paso === 3 ? (
               <div className='flex flex-col gap-4'>
                 <Formulario columnas={3}>
-                  <Campo etiqueta='Tipo de empleado' requerido error={err("tipoEmpleado")}>
-                    <Selector value={v("tipoEmpleado")} onChange={set("tipoEmpleado")} opciones={["Planta", "Externo", "Aprendiz"]} />
-                  </Campo>
                   <Campo etiqueta='Empresa' requerido={!externo} error={err("empresa")}>
                     <Selector value={v("empresa")} onChange={set("empresa")} opciones={["Comfenalco Quindío"]} vacio='Seleccione…' />
                   </Campo>

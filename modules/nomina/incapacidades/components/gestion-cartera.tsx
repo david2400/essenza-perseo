@@ -10,7 +10,7 @@ import {
   gestionIcServerAction,
   pagoGestionIcServerAction,
 } from "@/app/[locale]/(protected)/nomina/incapacidades/actions";
-import { ejecutarAccion } from "@/modules/shared/utils/feedback";
+import { camposFaltantes, ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { ESTADOS_IC, TIPOS_IC, type EstadoIc, type IFiltroGestionIc, type IGestionIc, type IPagoIc, type TipoIc } from "../models/incapacidad.interface";
 import { ESTADO_PAGO, opcionesAdmin, useIc } from "./comun";
 
@@ -166,13 +166,19 @@ function PagoGestion({ fila, alCerrar, alGuardar }: { fila: IGestionIc | null; a
   const { nombre } = useIc();
   const VACIO = { valor: "", fecha: "", obs: "", pagada: false };
   const [form, setForm] = React.useState(VACIO);
+  const [errores, setErrores] = React.useState<Partial<Record<"valor" | "fecha", string>>>({});
   const [ocupado, setOcupado] = React.useState(false);
-  React.useEffect(() => setForm(VACIO), [fila]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    setForm(VACIO);
+    setErrores({});
+  }, [fila]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const guardar = async (ev: React.FormEvent) => {
     ev.preventDefault();
     if (!fila) return;
-    if (form.valor === "" || !form.fecha) return notificar("Campo requerido", "error");
+    const faltan = camposFaltantes({ valor: ["Valor pagado", form.valor !== ""], fecha: ["Fecha pago o gestión IC", !!form.fecha] });
+    setErrores(faltan ?? {});
+    if (faltan) return;
     setOcupado(true);
     const r = await ejecutarAccion(
       () => pagoGestionIcServerAction(fila.novedadId, { empleadoId: fila.empleadoId, valor: Number(form.valor), observacion: form.obs, fechaPago: form.fecha, pagadaTotal: form.pagada }),
@@ -188,10 +194,10 @@ function PagoGestion({ fila, alCerrar, alGuardar }: { fila: IGestionIc | null; a
       titulo='Gestionar cartera'
       descripcion={fila ? `${nombre(fila.empleadoId, fila.cedula)} · novedad ${fila.novedadId} · debe ${cop(debe(fila))}` : undefined}>
       <form onSubmit={guardar} className='space-y-4'>
-        <Campo etiqueta='Valor pagado' htmlFor='pg-valor' requerido>
+        <Campo etiqueta='Valor pagado' htmlFor='pg-valor' requerido error={errores.valor}>
           <Entrada id='pg-valor' type='number' min={0} step='1' className='text-right' value={form.valor} onChange={(e) => setForm((f) => ({ ...f, valor: e.target.value }))} />
         </Campo>
-        <Campo etiqueta='Fecha pago o gestión IC' htmlFor='pg-fecha' requerido>
+        <Campo etiqueta='Fecha pago o gestión IC' htmlFor='pg-fecha' requerido error={errores.fecha}>
           <Entrada id='pg-fecha' type='date' value={form.fecha} onChange={(e) => setForm((f) => ({ ...f, fecha: e.target.value }))} />
         </Campo>
         <Campo etiqueta='Observaciones' htmlFor='pg-obs'>

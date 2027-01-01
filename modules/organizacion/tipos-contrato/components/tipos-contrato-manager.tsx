@@ -27,6 +27,7 @@ export function TiposContratoManager({ datos, demo = true }: { datos: Record<"ti
     { id: "base", etiqueta: "Tipo base salario", tipo: "select", opciones: ["Salario fijo", "Por horas", "Por horas extendido"], requerido: true },
     { id: "codigoCotizante", etiqueta: "Tipo de cotizante PILA" },
     { id: "frecuencia", etiqueta: "Frecuencia de pago", tipo: "select", opciones: frecuencias, requerido: true, ayuda: "Al crear el empleado la frecuencia se toma del tipo de contrato." },
+    { id: "exoneracion", etiqueta: "Exoneración de parafiscales", tipo: "select", opciones: ["Sí", "No"], requerido: true },
     ...APORTES.map(([id, etiqueta]): CampoCatalogo => ({ id, etiqueta: `Aplica ${etiqueta}`, tipo: "switch" })),
   ];
   return (
@@ -46,6 +47,7 @@ export function TiposContratoManager({ datos, demo = true }: { datos: Record<"ti
             col.texto("base", "Base salario"),
             col.texto("frecuencia", "Frecuencia"),
             ...APORTES.map(([id, t]) => col.si(id, t)),
+            col.texto("exoneracion", "Exoneración parafiscales"),
           ]}
           campos={campos}
         />

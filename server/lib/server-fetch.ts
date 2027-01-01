@@ -3,6 +3,7 @@ import 'server-only';
 import { cookies, headers as nextHeaders } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidateTag } from 'next/cache';
+import { mensajeDeCampo } from './campos-perseo';
 import { env } from './env';
 import { COOKIE_ULTIMA_RUTA, rutaRetornoSegura } from './ruta-retorno';
 import { ServerApiError, type ServerFetchOptions } from './types';
@@ -159,7 +160,7 @@ function extractErrorMessage(body: unknown, status: number): string {
 
     // Perseo: { message, field_errors: [{ field, message }] }. Se dice qué dato está mal, no solo el resumen.
     if (Array.isArray(bodyObj.field_errors) && bodyObj.field_errors.length > 0) {
-      const mensajes = [...new Set(bodyObj.field_errors.map((e: { message?: unknown }) => (typeof e?.message === 'string' ? e.message : '')).filter(Boolean))];
+      const mensajes = [...new Set(bodyObj.field_errors.map((e: { field?: unknown; message?: unknown }) => (typeof e?.message === 'string' ? mensajeDeCampo(e.field, e.message) : '')).filter(Boolean))];
       if (mensajes.length) return `${mensajes.join('. ')}.`;
     }
 

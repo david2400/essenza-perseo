@@ -3,7 +3,7 @@ import "server-only";
 import { perseoFetch } from "@/server/lib/server-fetch";
 import { txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { ServerApiError } from "@/server/lib/types";
-import type { IContratoSaldo, IIndemnizacion, IMovimientoSaldo, IPrimaLiquidada, ISaldoCesantias, ISaldoVacaciones } from "./types";
+import type { IContratoSaldo, IIndemnizacion, IMovimientoPrestacion, IMovimientoSaldo, IPrimaLiquidada, ISaldoCesantias, ISaldoVacaciones } from "./types";
 
 const B = "/payroll/benefits";
 const n = (v: unknown) => Number(v ?? 0);
@@ -65,6 +65,21 @@ const aMovimiento = (d: Dto): IMovimientoSaldo => ({
 });
 
 export const saldosPerseo = {
+  async movimientos(empleadoId: number): Promise<IMovimientoPrestacion[]> {
+    return (await perseoFetch.get<Dto[]>(`/payroll/social-benefits/employees/${empleadoId}/entries`)).map((d) => ({
+      asentado: d.source === "POSTED",
+      codigo: n(d.concept_legacy_id),
+      concepto: txt(d.concept),
+      clase: txt(d.settlement_class),
+      anio: n(d.year),
+      mes: n(d.month),
+      desde: txt(d.period_start),
+      hasta: txt(d.period_end),
+      dias: n(d.quantity),
+      devengado: n(d.earned),
+      deducido: n(d.deducted),
+    }));
+  },
   async contrato(empleadoId: number): Promise<IContratoSaldo> {
     const c = await perseoFetch.get<Dto>(`/payroll/contracts/employee/${empleadoId}/active`);
     return { id: n(c.id), inicio: txt(c.start_date) };

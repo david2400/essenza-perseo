@@ -45,7 +45,7 @@ export const vacacionPerseo = {
       finUltimoPeriodo: txt(x.last_period_end),
       diasPendientes: n(x.pending_days),
       periodos: n(x.periods),
-      dias: n(x.days),
+      dias: n(x.days_to_enjoy),
     }));
   },
   async fechaFin(empleadoId: number, inicio: string, dias: number): Promise<IFechaFinVacaciones> {

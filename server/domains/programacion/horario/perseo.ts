@@ -3,7 +3,7 @@ import "server-only";
 import { perseoFetch } from "@/server/lib/server-fetch";
 import { txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { clientesPorId, nombreCliente } from "@/server/lib/personas";
-import type { IFiltroHorario, IProgramacionMes, ITurno } from "./types";
+import type { IConsolidadoHoras, IFiltroHorario, IProgramacionMes, ITurno } from "./types";
 
 const id = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
 const opcional = (v: unknown) => (v === null || v === undefined || v === "" ? null : txt(v));
@@ -53,5 +53,10 @@ export const horarioPerseo = {
         turnos: ((e.shifts ?? []) as Dto[]).map(aTurno),
       })),
     };
+  },
+  /** CONSOLIDAR_PROGRAMACION_HORAS del PHP, para todos los empleados que puede ver el usuario. */
+  async recalcularHoras(anio: number, mes: number): Promise<IConsolidadoHoras> {
+    const r = await perseoFetch.post<Dto>(`/payroll/schedules/${anio}/${mes}/hours`, {});
+    return { recalculados: Number(r.recalculated ?? 0), asentados: Number(r.posted ?? 0), errores: ((r.errors ?? []) as unknown[]).map(txt) };
   },
 };

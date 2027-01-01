@@ -1,1 +1,1 @@
-export type { IPrenominaFila, IDetalleNomina } from "../types";
+export type { IPrenominaFila, IDetalleNomina, IFiltroPrenomina, IResultadoPrenomina, IExcluidoPrenomina } from "../types";

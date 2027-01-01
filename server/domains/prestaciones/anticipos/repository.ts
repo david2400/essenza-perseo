@@ -34,6 +34,8 @@ function cotizacionDemo(empleadoId: number): ICotizacionAnticipo {
     interesesPeriodo: c.intereses,
     cesantiasDisponible: Math.max(0, c.cesantias - usados.c),
     interesesDisponible: Math.max(0, c.intereses - usados.i),
+    cesantiasAnterior: usados.c ? Math.max(0, c.cesantias - usados.c) : 0,
+    interesesAnterior: usados.c ? Math.max(0, c.intereses - usados.i) : 0,
   };
 }
 

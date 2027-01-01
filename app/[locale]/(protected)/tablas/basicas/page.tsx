@@ -8,7 +8,7 @@ import { BasicasManager } from "@/modules/tablas/basicas";
 
 export const metadata: Metadata = { title: "Tablas básicas" };
 
-const TIPOS = ["estado-civil", "parentescos", "tipos-estudio", "habitos", "antecedentes", "calificador", "opciones-calificador", "profesiones", "bancos", "documentos"] as const;
+const TIPOS = ["estado-civil", "pertenencia-etnica", "parentescos", "tipos-estudio", "habitos", "antecedentes", "calificador", "opciones-calificador", "profesiones", "bancos", "documentos"] as const;
 
 export default async function BasicasPage() {
   let datos: Record<(typeof TIPOS)[number], Registro[]>;

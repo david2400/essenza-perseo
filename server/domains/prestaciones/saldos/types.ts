@@ -1,4 +1,34 @@
-/* Prestaciones por contrato del motor de nómina (`/payroll/benefits/*`): saldos que alimenta la liquidación. */
+import type { ICotizacionAnticipo, IPendienteVacaciones } from "../types";
+
+/* Saldos de un funcionario según los módulos de Cesantías, Primas y Vacaciones (los que siguen al PHP). */
+
+/** Prima, cesantías o intereses en la Nómina (asentado) o en la Prenómina. `clase`: C, P, N, L... */
+export interface IMovimientoPrestacion {
+  asentado: boolean;
+  codigo: number;
+  concepto: string;
+  clase: string;
+  anio: number;
+  mes: number;
+  desde: string;
+  hasta: string;
+  dias: number;
+  devengado: number;
+  deducido: number;
+}
+/** Cada parte sale de un módulo con su propio permiso: si no se puede mostrar, `aviso` dice por qué y las demás siguen. */
+export interface IParteSaldo<T> {
+  datos: T | null;
+  aviso: string;
+}
+export interface ISaldosPrestaciones {
+  hasta: string;
+  cesantias: IParteSaldo<ICotizacionAnticipo>;
+  vacaciones: IParteSaldo<IPendienteVacaciones>;
+  movimientos: IParteSaldo<IMovimientoPrestacion[]>;
+}
+
+/* Saldos del modelo de Periodos por contrato (`/payroll/benefits/*`). */
 
 export interface IContratoSaldo {
   id: number;

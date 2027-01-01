@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { HiOutlineLockClosed } from "react-icons/hi2";
+import { HiOutlineArrowPath, HiOutlineLockClosed } from "react-icons/hi2";
 import { cn } from "@repo/ui/utils";
-import { Aviso, Boton, Entrada, GrillaKpi, Kpi, MESES, Pagina, Pestanas, Selector, Tarjeta, normalizar, num } from "@/components/perseo";
+import { Aviso, Boton, Confirmar, Entrada, GrillaKpi, Kpi, MESES, Pagina, Segmentos, Selector, Tarjeta, normalizar, num } from "@/components/perseo";
+import { recalcularHorasServerAction } from "@/app/[locale]/(protected)/programacion/horario/actions";
+import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { useRouter, usePathname } from "@/shared/i18n/routing";
-import { ESTADOS_TURNO, type IEmpleadoTurnos, type IProgramacionMes, type ITurno } from "../models/programacion.interface";
+import { ESTADOS_TURNO, type IConsolidadoHoras, type IEmpleadoTurnos, type IProgramacionMes, type ITurno } from "../models/programacion.interface";
 
 type Op = { valor: string; texto: string };
 const DIAS_SEM = ["D", "L", "M", "M", "J", "V", "S"];
@@ -52,6 +54,16 @@ export function HorarioManager({
   const [q, setQ] = React.useState("");
   const [pagina, setPagina] = React.useState(0);
   const qDiferida = React.useDeferredValue(q);
+  const [confirmar, setConfirmar] = React.useState(false);
+  const [ocupado, setOcupado] = React.useState(false);
+  const [consolidado, setConsolidado] = React.useState<IConsolidadoHoras | null>(null);
+  React.useEffect(() => setConsolidado(null), [anio, mes]);
+
+  const recalcular = async () => {
+    setOcupado(true);
+    setConsolidado(await ejecutarAccion(() => recalcularHorasServerAction(anio, mes)));
+    setOcupado(false);
+  };
 
   const ir = (cambios: Record<string, string | number | null>) => {
     const p = new URLSearchParams({ anio: String(anio), mes: String(mes) });
@@ -106,7 +118,14 @@ export function HorarioManager({
   const nombreMes = MESES[mes - 1] ?? "";
 
   return (
-    <Pagina eyebrow='Programación de turnos' titulo='Programación de horarios' descripcion={`${nombreMes} de ${anio}. Consulta de los turnos programados por empleado.`} demo={demo} ancho='full'>
+    <Pagina eyebrow='Programación de turnos' titulo='Programación de horarios' descripcion={`${nombreMes} de ${anio}. Consulta de los turnos programados por empleado.`} demo={demo} ancho='full'
+      acciones={
+        <Boton icono={HiOutlineArrowPath} disabled={ocupado} onClick={() => setConfirmar(true)}>
+          {ocupado ? "Recalculando…" : "Recalcular horas"}
+        </Boton>
+      }>
+      {consolidado ? <AvisoConsolidado c={consolidado} /> : null}
+
       <Tarjeta>
         <div className='flex flex-wrap items-end gap-3'>
           <label className='space-y-1 text-xs font-medium text-muted-foreground'>
@@ -149,16 +168,15 @@ export function HorarioManager({
         sinPadding
         titulo={`${num(visibles.length)} empleados`}
         acciones={
-          <Pestanas
-            variante='segmentos'
+          <Segmentos
+            etiqueta='Ver el horario'
             valor={modo}
             alCambiar={setModo}
             items={[
               { valor: "turnos", texto: "Por turnos" },
               { valor: "horas", texto: "Por horas" },
-            ]}>
-            <span />
-          </Pestanas>
+            ]}
+          />
         }>
         {pag.length === 0 ? (
           <p className='px-4 py-10 text-center text-sm text-muted-foreground'>No hay turnos programados con estos filtros.</p>
@@ -205,7 +223,28 @@ export function HorarioManager({
           ) : null}
         </div>
       </Tarjeta>
+
+      <Confirmar
+        abierto={confirmar}
+        alCambiar={setConfirmar}
+        titulo='Recalcular horas'
+        variante='primario'
+        textoAccion='Recalcular horas'
+        mensaje={`Se volverán a calcular las horas ordinarias, extras y recargos de los cierres que tocan ${nombreMes.toLowerCase()} de ${anio}, para todos los empleados a su cargo y no solo los filtrados. La nómina ya asentada no cambia.`}
+        alConfirmar={recalcular}
+      />
     </Pagina>
+  );
+}
+
+function AvisoConsolidado({ c }: { c: IConsolidadoHoras }) {
+  const sinCierres = !c.recalculados && !c.asentados && !c.errores.length;
+  return (
+    <Aviso tono={c.errores.length || sinCierres ? "advertencia" : "exito"} titulo={sinCierres ? "No había horas por recalcular" : `Horas recalculadas en ${num(c.recalculados)} cierre(s)`}>
+      {sinCierres ? "Ninguna jornada tiene fechas de cierre en este mes." : null}
+      {c.asentados ? `${num(c.asentados)} cierre(s) ya asentados no se tocaron. ` : null}
+      {c.errores.join(" ")}
+    </Aviso>
   );
 }
 

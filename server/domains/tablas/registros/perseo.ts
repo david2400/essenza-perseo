@@ -5,8 +5,9 @@ import { parametrosFetch, perseoFetch } from "@/server/lib/server-fetch";
 import { ServerApiError } from "@/server/lib/types";
 import { listaCruda, type Dto } from "@/server/lib/perseo-catalogos";
 import {
-  ETIQUETA_DOCUMENTOS, ETIQUETA_ESTADOS_CIVILES, ETIQUETA_PARENTESCOS, RUTA_DOCUMENTOS, RUTA_ESTADOS_CIVILES, RUTA_PARENTESCOS, RUTA_PROFESIONES,
+  ETIQUETA_DOCUMENTOS, ETIQUETA_ESTADOS_CIVILES, ETIQUETA_ETNIAS, ETIQUETA_PARENTESCOS, RUTA_DOCUMENTOS, RUTA_ESTADOS_CIVILES, RUTA_ETNIAS, RUTA_PARENTESCOS, RUTA_PROFESIONES,
 } from "@/server/lib/parametros-catalogos";
+import { escribirHorario, leerHorario } from "./horario";
 import type { Registro, TipoRegistro } from "./types";
 
 /**
@@ -53,6 +54,10 @@ export const ETIQUETAS = {
     VENCIMIENTO_PLAZO_FIJO_SIN_PREAVISO: "Vencimiento plazo fijo sin preaviso",
   },
   scheduleType: { FIXED: "Fija", SHIFTS: "Turnos", HOURS: "Por horas" },
+  vacationDaysBasis: { MONDAY_TO_SATURDAY: "Lunes a sábado", MONDAY_TO_FRIDAY: "Lunes a viernes" },
+  restDay: { 0: "No definido", 1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo" },
+  closingCycle: { BIWEEKLY: "Quincenal", MONTHLY: "Mensual" },
+  payIn: { FIRST_HALF: "1ra quincena", SECOND_HALF: "2da quincena", DISTRIBUTED: "Distribuido" },
   kind: { F: "Familiar", P: "Personal" },
   conceptType: { DEVENGADO: "Devengo", DEDUCCION: "Deducción", APORTE_EMPRESA: "Aporte empresa", PROVISION: "Provisión" },
   category: {
@@ -125,6 +130,7 @@ export const ADAPTADORES: Partial<Record<TipoRegistro, Adaptador>> = {
       base: etq("salaryBasis", d.salary_basis),
       frecuencia: await ref.nombre("/catalogs/payment-frequencies", d.payment_frequency_id),
       integral: !!d.integral_salary,
+      exoneracion: d.payroll_tax_exempt ? "Sí" : "No",
       sena: !!d.sena_contribution,
       icbf: !!d.icbf_contribution,
       caja: !!d.ccf_contribution,
@@ -145,6 +151,9 @@ export const ADAPTADORES: Partial<Record<TipoRegistro, Adaptador>> = {
       salary_basis: cod("salaryBasis", r.base),
       payment_frequency_id: await ref.id("/catalogs/payment-frequencies", r.frecuencia),
       integral_salary: si(r.integral),
+      payroll_tax_exempt: si(r.exoneracion),
+      // AjusteSalarioMinimo: el formulario del PHP no lo pide. Al crear queda en "N" y al editar se conserva.
+      adjusts_to_minimum_wage: p.adjusts_to_minimum_wage ?? false,
       sena_contribution: si(r.sena),
       icbf_contribution: si(r.icbf),
       ccf_contribution: si(r.caja),
@@ -162,10 +171,12 @@ export const ADAPTADORES: Partial<Record<TipoRegistro, Adaptador>> = {
     ruta: "/catalogs/work-schedules",
     aRegistro: (d) => {
       const dias = (d.days as Dto[] | undefined) ?? [];
-      const horario = DIAS.map((n) => {
-        const x = dias.find((y) => y.day_of_week === n);
-        return x?.first_slot_start ? `${hhmm(x.first_slot_start)}-${hhmm(x.second_slot_end ?? x.first_slot_end)}` : "";
-      }).join("|");
+      const horario = escribirHorario(
+        DIAS.map((n) => {
+          const x = dias.find((y) => y.day_of_week === n) ?? {};
+          return { ini1: hhmm(x.first_slot_start), fin1: hhmm(x.first_slot_end), ini2: hhmm(x.second_slot_start), fin2: hhmm(x.second_slot_end), max: txt(x.max_hours) };
+        }),
+      );
       return {
         ...base(d),
         nombre: txt(d.name),
@@ -174,19 +185,53 @@ export const ADAPTADORES: Partial<Record<TipoRegistro, Adaptador>> = {
         horasLiquidacion: (d.settlement_hours as number) ?? null,
         horasReales: (d.actual_hours as number) ?? null,
         horasMaxTurno: (d.max_daily_hours as number) ?? null,
-        dominical: d.rest_day === 7 ? "No" : "Sí",
+        horasMinTurno: (d.min_daily_hours as number) ?? null,
+        promedioSemana: (d.average_weekly_hours as number) ?? null,
+        horasMaxSemana: (d.max_weekly_hours as number) ?? null,
+        horasMinSemana: (d.min_weekly_hours as number) ?? null,
+        dominical: etq("restDay", d.rest_day),
+        vacaciones: etq("vacationDaysBasis", d.vacation_days_basis),
+        cierre: etq("closingCycle", d.closing_cycle),
+        pagarEn: etq("payIn", d.pay_in),
+        sumaFestivo: !!d.adds_holiday_minimum,
       };
     },
-    aDto: (r, _ref, p) => ({
-      ...p,
-      schedule_type: cod("scheduleType", r.tipo) ?? p.schedule_type ?? "FIXED",
-      name: r.nombre,
-      settlement_hours: num(r.horasLiquidacion),
-      actual_hours: num(r.horasReales),
-      max_daily_hours: num(r.horasMaxTurno),
-      rest_day: r.dominical === "No" ? 7 : p.rest_day === 7 ? null : (p.rest_day ?? null),
-      days: p.days ?? [],
-    }),
+    aDto: (r, _ref, p) => {
+      if (r.tipo !== ETIQUETAS.scheduleType.SHIFTS && !r.dominical) throw new ServerApiError({ message: "Elija el día dominical: es obligatorio en jornadas fijas y por horas.", status: 422 });
+      return {
+        ...p,
+        schedule_type: cod("scheduleType", r.tipo) ?? p.schedule_type ?? "FIXED",
+        name: r.nombre,
+        settlement_hours: num(r.horasLiquidacion),
+        actual_hours: num(r.horasReales),
+        max_daily_hours: num(r.horasMaxTurno),
+        min_daily_hours: num(r.horasMinTurno),
+        average_weekly_hours: num(r.promedioSemana),
+        max_weekly_hours: num(r.horasMaxSemana),
+        min_weekly_hours: num(r.horasMinSemana),
+        rest_day: num(cod("restDay", r.dominical)),
+        vacation_days_basis: cod("vacationDaysBasis", r.vacaciones),
+        closing_cycle: cod("closingCycle", r.cierre),
+        pay_in: cod("payIn", r.pagarEn),
+        adds_holiday_minimum: si(r.sumaFestivo),
+        // ProgramacionEjecucion: el formulario del PHP no la pide. Al crear queda en "N" y al editar se conserva.
+        requires_execution_approval: p.requires_execution_approval ?? false,
+        // El PHP solo pide el horario por día en la jornada fija; en las demás se conserva el que tenga.
+        days:
+          r.tipo === ETIQUETAS.scheduleType.FIXED
+            ? leerHorario(r.horario)
+                .map((d, i) => ({
+                  day_of_week: i + 1,
+                  first_slot_start: nulo(d.ini1),
+                  first_slot_end: nulo(d.fin1),
+                  second_slot_start: nulo(d.ini2),
+                  second_slot_end: nulo(d.fin2),
+                  max_hours: num(d.max),
+                }))
+                .filter((d) => Object.entries(d).some(([k, v]) => k !== "day_of_week" && v !== null))
+            : (p.days ?? []),
+      };
+    },
   },
   eps: administradora("EPS"),
   afp: administradora("AFP"),
@@ -218,6 +263,7 @@ export const ADAPTADORES: Partial<Record<TipoRegistro, Adaptador>> = {
     // El código es la llave visible del concepto (equivalencias, contabilidad); el id numérico va en _dto.
     aRegistro: (d) => ({
       ...base(d),
+      global: d.global === true,
       id: txt(d.code),
       nombre: txt(d.name),
       descripcion: txt(d.description),
@@ -444,6 +490,7 @@ const deParametros = (ruta: string, conEstado: boolean, etiqueta: string, codigo
 /** Como en el PHP (TipoParentesco), el código del parentesco es consecutivo y no se edita. */
 ESPECIALES.parentescos = deParametros(RUTA_PARENTESCOS, true, ETIQUETA_PARENTESCOS, true);
 ESPECIALES["estado-civil"] = deParametros(RUTA_ESTADOS_CIVILES, true, ETIQUETA_ESTADOS_CIVILES);
+ESPECIALES["pertenencia-etnica"] = deParametros(RUTA_ETNIAS, true, ETIQUETA_ETNIAS);
 /** parametros no guarda estado en los tipos de documento: solo los borra, y no permite recuperarlos. */
 ESPECIALES.documentos = deParametros(RUTA_DOCUMENTOS, false, ETIQUETA_DOCUMENTOS);
 /** Tabla base CUOC: parametros solo permite consultarla y cargarla en bloque. */
@@ -455,6 +502,30 @@ ESPECIALES.profesiones = {
   },
   async cambiarEstado() {
     throw new ServerApiError({ message: PROFESIONES_CONSULTA, status: 409 });
+  },
+};
+/** Municipios DIVIPOLA de parametros (vía perseo_java). Se administran allí; aquí solo se consultan. */
+const CIUDADES_CONSULTA = "Las ciudades son el catálogo de municipios de parametros y solo se consultan.";
+ESPECIALES.ciudades = {
+  list: async () => {
+    const departamentos = await listaCruda("/catalogs/states");
+    const porDepartamento = await Promise.all(
+      departamentos.map(async (d) =>
+        (await listaCruda(`/catalogs/states/${txt(d.id)}/cities`)).map((c) => ({
+          id: txt(d.id).padStart(2, "0") + txt(c.id).padStart(3, "0"),
+          nombre: txt(c.name),
+          departamento: txt(d.name),
+          pais: "Colombia",
+        })),
+      ),
+    );
+    return porDepartamento.flat();
+  },
+  async guardar() {
+    throw new ServerApiError({ message: CIUDADES_CONSULTA, status: 409 });
+  },
+  async cambiarEstado() {
+    throw new ServerApiError({ message: CIUDADES_CONSULTA, status: 409 });
   },
 };
 

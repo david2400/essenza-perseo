@@ -58,6 +58,7 @@ export const REGISTROS: Record<TipoRegistro, Registro[]> = {
     efecto: /Renuncia|Pensión|Fallecimiento|Otro/.test(x) ? "Renuncia voluntaria" : /sin justa/.test(x) ? "Sin justa causa" : /Terminación/.test(x) ? "Vencimiento plazo fijo sin preaviso" : "Justa causa o mutuo acuerdo",
   })),
   "estado-civil": lista(["Soltero(a)", "Casado(a)", "Unión libre", "Divorciado(a)", "Viudo(a)"], (x) => ({ codigo: x[0] === "U" ? "U" : x[0] === "C" ? "C" : x[0] })),
+  "pertenencia-etnica": lista(["Ninguna", "Indígena", "Afrocolombiano", "Raizal", "Palenquero", "Rrom"], (_x, i) => ({ codigo: String(i + 1) })),
   parentescos: lista(["Hijo(a)", "Cónyuge", "Compañero(a)", "Padre", "Madre", "Hermano(a)", "Hijastro(a)"]),
   "tipos-estudio": lista(["Primaria", "Bachiller", "Técnico", "Tecnólogo", "Profesional", "Especialización", "Maestría", "Doctorado"]),
   habitos: lista(["Fuma", "Consume alcohol", "Actividad física", "Horas de sueño", "Alimentación balanceada"]),

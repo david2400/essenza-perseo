@@ -2,8 +2,12 @@ import "server-only";
 
 import { modoDemo } from "@/server/lib/fuente-datos";
 import { ServerApiError } from "@/server/lib/types";
+import { hoyColombia } from "@/components/perseo/formato";
+import { anticipoRepository } from "../anticipos/repository";
+import { vacacionGestionRepository } from "../vacaciones/gestion";
 import { saldosPerseo as api } from "./perseo";
-import type { IIndemnizacion, IMovimientoSaldo, IPrimaLiquidada, ISaldoCesantias, ISaldosContrato, ISaldoVacaciones } from "./types";
+import { parte } from "./reglas";
+import type { ISaldosPrestaciones, IIndemnizacion, IMovimientoSaldo, IPrimaLiquidada, ISaldoCesantias, ISaldosContrato, ISaldoVacaciones } from "./types";
 
 /* Modo demo: el contrato es el id del empleado y los saldos se generan en memoria. */
 const invalido = (message: string) => new ServerApiError({ message, status: 400 });
@@ -27,9 +31,24 @@ function demo(contratoId: number) {
 }
 
 export const saldosRepository = {
-  async saldos(empleadoId: number): Promise<ISaldosContrato> {
+  /** Solo consulta: cada valor lo calcula el módulo que replica al PHP; aquí no se suma ni se recalcula nada. */
+  async prestaciones(empleadoId: number): Promise<ISaldosPrestaciones> {
+    const hasta = hoyColombia();
+    const [cesantias, vacaciones, movimientos] = await Promise.all([
+      parte(() => anticipoRepository.cotizacion(empleadoId), ""),
+      parte(async () => (await vacacionGestionRepository.pendientes({ hasta, empleadoId, unidades: [], periodos: null, operador: "=" }))[0] ?? null, "El funcionario no aparece en las vacaciones pendientes."),
+      parte(async () => (modoDemo() ? [] : api.movimientos(empleadoId)), ""),
+    ]);
+    return { hasta, cesantias, vacaciones, movimientos };
+  },
+  /** Saldos del modelo de Periodos; `null` si el funcionario no tiene contrato activo. */
+  async saldos(empleadoId: number): Promise<ISaldosContrato | null> {
     if (!modoDemo()) {
-      const contrato = await api.contrato(empleadoId);
+      const contrato = await api.contrato(empleadoId).catch((e) => {
+        if (e instanceof ServerApiError && e.code === "EMPLOYEE_WITHOUT_ACTIVE_CONTRACT") return null;
+        throw e;
+      });
+      if (!contrato) return null;
       const [p, c, v, ind] = await Promise.all([api.primas(contrato.id), api.cesantias(contrato.id), api.vacaciones(contrato.id), api.indemnizacion(contrato.id)]);
       return { contrato, primas: p, cesantias: c, vacaciones: v, indemnizacion: ind };
     }

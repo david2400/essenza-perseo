@@ -117,6 +117,9 @@ export interface ICotizacionAnticipo {
   interesesPeriodo: number;
   cesantiasDisponible: number;
   interesesDisponible: number;
+  /** Saldo que dejó el último anticipo ("Saldo anterior" del PHP); 0 si no hay anticipos. */
+  cesantiasAnterior: number;
+  interesesAnterior: number;
 }
 export interface IAnticipoCesantias {
   id: number;

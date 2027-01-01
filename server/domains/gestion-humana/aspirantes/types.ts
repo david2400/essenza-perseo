@@ -1,5 +1,7 @@
 /** @format */
 
+import type { CampoAutorizacion, CampoDetalle, CampoSalud } from "./detalle";
+
 export type EstadoAspirante = "Nuevo" | "En proceso" | "Aprobado" | "Contratado" | "Rechazado";
 /** Experiencia laboral; posición 1 a 3 (las tres columnas de HojaVidaAspirante en el PHP). */
 export interface IExperienciaAspirante {
@@ -14,7 +16,15 @@ export interface IExperienciaAspirante {
   funciones: string;
 }
 
-export interface IAspirante {
+/** Lugar de nacimiento o de expedición. En Colombia, códigos DANE; en otro país, `pais` y `ciudad` son ids de parametros. */
+export interface ILugarAspirante {
+  /** Vacío = Colombia. */
+  pais: string;
+  departamento: number | null;
+  ciudad: number | null;
+}
+
+export interface IAspirante extends Partial<Record<CampoDetalle | CampoSalud, string>>, Partial<Record<CampoAutorizacion, boolean>> {
   id: number;
   nombre: string;
   cedula: string;
@@ -37,6 +47,10 @@ export interface IAspirante {
   /** Códigos DANE. */
   departamentoId?: number | null;
   ciudadId?: number | null;
+  /** null: hay un lugar guardado que no se reconoce; si no se elige otro, se conserva. */
+  lugarNacimiento?: ILugarAspirante | null;
+  lugarExpedicion?: ILugarAspirante | null;
+  fechaExpedicion?: string;
   nivelAcademico?: string;
   titulacion?: string;
   tarjetaProfesional?: string;

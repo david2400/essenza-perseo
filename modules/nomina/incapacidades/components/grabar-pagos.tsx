@@ -10,7 +10,7 @@ import {
   verificarArchivoIcServerAction,
 } from "@/app/[locale]/(protected)/nomina/incapacidades/actions";
 import { BuscadorEmpleado } from "@/modules/shared/components/buscador-empleado";
-import { ejecutarAccion } from "@/modules/shared/utils/feedback";
+import { camposFaltantes, ejecutarAccion } from "@/modules/shared/utils/feedback";
 import { TIPOS_IC, type IEmpleadoIc, type IIcPendiente, type IResultadoPagoIc, type IVerificacionArchivoIc, type TipoIc } from "../models/incapacidad.interface";
 import { opcionesAdmin, tonoEstadoIc, useIc } from "./comun";
 
@@ -36,6 +36,7 @@ function PagoManual() {
   const [inicio, setInicio] = React.useState("");
   const [valor, setValor] = React.useState("");
   const [obs, setObs] = React.useState("");
+  const [errores, setErrores] = React.useState<Partial<Record<"admin" | "empleado" | "inicio" | "valor", string>>>({});
   const [pendientes, setPendientes] = React.useState<IIcPendiente[] | null>(null);
   const [resultado, setResultado] = React.useState<IResultadoPagoIc | null>(null);
   const [ocupado, setOcupado] = React.useState(false);
@@ -51,7 +52,9 @@ function PagoManual() {
   };
   const guardar = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (!empleado || !inicio || !admin || !Number(valor)) return notificar("Campo requerido", "error");
+    const faltan = camposFaltantes({ admin: [tipo === 2 ? "ARL que realiza el pago" : "EPS que realiza el pago", !!admin], empleado: ["Funcionario", !!empleado], inicio: ["Fecha inicio IC", !!inicio], valor: ["Valor pagado", !!Number(valor)] });
+    setErrores(faltan ?? {});
+    if (faltan || !empleado) return;
     setOcupado(true);
     const r = await ejecutarAccion(() => registrarPagoIcServerAction({ empleadoId: empleado.id, inicioIc: inicio, tipo, administradoraId: Number(admin), valor: Number(valor), observacion: obs }));
     setOcupado(false);
@@ -83,16 +86,16 @@ function PagoManual() {
           <Campo etiqueta='Tipo de incapacidad' htmlFor='pm-tipo' requerido>
             <Selector id='pm-tipo' opciones={TIPOS_IC.map((t) => ({ valor: String(t.valor), texto: t.texto }))} value={String(tipo)} onChange={(e) => setTipo(Number(e.target.value) as TipoIc)} />
           </Campo>
-          <Campo etiqueta={tipo === 2 ? "ARL que realiza el pago" : "EPS que realiza el pago"} htmlFor='pm-admin' requerido>
+          <Campo etiqueta={tipo === 2 ? "ARL que realiza el pago" : "EPS que realiza el pago"} htmlFor='pm-admin' requerido error={errores.admin}>
             <Selector id='pm-admin' opciones={opcionesAdmin(lista)} vacio='Seleccione' value={admin} onChange={(e) => setAdmin(e.target.value)} />
           </Campo>
-          <Campo etiqueta='Funcionario' htmlFor='pm-emp' requerido>
+          <Campo etiqueta='Funcionario' htmlFor='pm-emp' requerido error={errores.empleado}>
             <BuscadorEmpleado key={clave} id='pm-emp' empleados={empleados} alElegir={setEmpleado} />
           </Campo>
-          <Campo etiqueta='Fecha inicio IC' htmlFor='pm-ini' requerido>
+          <Campo etiqueta='Fecha inicio IC' htmlFor='pm-ini' requerido error={errores.inicio}>
             <Entrada id='pm-ini' type='date' value={inicio} onChange={(e) => setInicio(e.target.value)} />
           </Campo>
-          <Campo etiqueta='Valor pagado' htmlFor='pm-valor' requerido>
+          <Campo etiqueta='Valor pagado' htmlFor='pm-valor' requerido error={errores.valor}>
             <Entrada id='pm-valor' type='number' min={1} step='1' className='text-right' value={valor} onChange={(e) => setValor(e.target.value)} />
           </Campo>
           <Campo etiqueta='Observaciones' htmlFor='pm-obs' className='sm:col-span-2 lg:col-span-3'>

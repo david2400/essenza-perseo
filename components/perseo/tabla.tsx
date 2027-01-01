@@ -10,7 +10,10 @@ import { cambiarParametros } from "./url";
 /** Definición de columna. `valor` se usa para ordenar, buscar y exportar; `celda` para pintar. */
 export interface Columna<T> {
   id: string;
+  /** Vacío en las columnas de botones: no se ve, pero el lector de pantalla la anuncia con `tituloOculto`. */
   titulo: React.ReactNode;
+  /** Nombre de una columna sin título visible; por defecto, "Acciones". */
+  tituloOculto?: string;
   valor?: (fila: T) => string | number | null | undefined;
   celda?: (fila: T) => React.ReactNode;
   alinear?: "izq" | "der" | "centro";
@@ -193,12 +196,14 @@ export function Tabla<T>({
   const ultima = columnas[columnas.length - 1];
   const deAcciones = (c: Columna<T>) => c === ultima && columnas.length > 2 && c.alinear === "der" && !c.valor && !!c.celda;
 
+  const titulo = (c: Columna<T>) => c.titulo || <span className='sr-only'>{c.tituloOculto ?? "Acciones"}</span>;
+
   let grupoAnterior: string | null = null;
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-3", className)}>
       {buscar || barra || exportar ? (
-        <div className='flex flex-wrap items-center gap-2'>
+        <div data-filtros className='flex flex-wrap items-center gap-2'>
           {buscar ? (
             <div className='relative w-full sm:w-72'>
               <BiSearch className='pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' aria-hidden='true' />
@@ -254,13 +259,13 @@ export function Tabla<T>({
                         type='button'
                         onClick={() => setOrden((o) => (o?.id === c.id ? { id: c.id, asc: !o.asc } : { id: c.id, asc: true }))}
                         className={cn("focus-ring inline-flex min-h-6 min-w-6 items-center gap-1 rounded hover:text-foreground pointer-coarse:min-h-9", c.alinear === "der" && "flex-row-reverse")}>
-                        {c.titulo}
+                        {titulo(c)}
                         {activo ? (
                           orden!.asc ? <BiChevronUp className='h-3.5 w-3.5' aria-hidden='true' /> : <BiChevronDown className='h-3.5 w-3.5' aria-hidden='true' />
                         ) : null}
                       </button>
                     ) : (
-                      c.titulo
+                      titulo(c)
                     )}
                   </th>
                 );
@@ -328,7 +333,7 @@ export function Tabla<T>({
       </div>
 
       {total > porPagina ? (
-        <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
+        <div data-filtros className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
           <span>
             {pagina * porPagina + 1}–{Math.min(total, (pagina + 1) * porPagina)} de {total.toLocaleString("es-CO")} registros
           </span>

@@ -207,3 +207,10 @@ export interface IReemplazoNomenclatura {
   buscar: string;
   reemplazar: string;
 }
+
+/** Cierres recalculados, los que no se tocaron por estar asentados y los motivos de los que fallaron. */
+export interface IConsolidadoHoras {
+  recalculados: number;
+  asentados: number;
+  errores: string[];
+}

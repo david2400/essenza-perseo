@@ -48,7 +48,7 @@ export function ReintegrosVacaciones({ filas, alCambiar }: { filas: ICandidatoRe
   };
 
   const columnas: Columna<ICandidatoReintegro>[] = [
-    { id: "sel", titulo: "", ancho: "2.5rem", celda: (r) => <Casilla aria-label={`Reintegrar ${r.nombre}`} checked={ed[r.novedadId]?.marcado ?? false} onChange={(e) => setEd((x) => ({ ...x, [r.novedadId]: { ...x[r.novedadId]!, marcado: e.target.checked } }))} /> },
+    { id: "sel", titulo: "", tituloOculto: "Reintegrar", ancho: "2.5rem", celda: (r) => <Casilla aria-label={`Reintegrar ${r.nombre}`} checked={ed[r.novedadId]?.marcado ?? false} onChange={(e) => setEd((x) => ({ ...x, [r.novedadId]: { ...x[r.novedadId]!, marcado: e.target.checked } }))} /> },
     { id: "n", titulo: "Funcionario", valor: (r) => `${r.nombre} ${r.cedula}`, celda: (r) => <Persona nombre={r.nombre} detalle={`CC ${r.cedula}`} /> },
     { id: "ini", titulo: "Ini. disfrute", valor: (r) => r.inicio, celda: (r) => fecha(r.inicio) },
     { id: "fin", titulo: "Fin disfrute", valor: (r) => r.fin, celda: (r) => fecha(r.fin) },

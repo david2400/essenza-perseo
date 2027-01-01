@@ -16,6 +16,8 @@ export type {
   IDatosPersona,
   IEstudioForm,
   IListasIdentidad,
+  IPais,
+  ICiudadPais,
   IOpcion,
   IOpcionesHojaVida,
   IPersonaACargoForm,

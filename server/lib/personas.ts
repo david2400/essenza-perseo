@@ -16,13 +16,19 @@ export interface ClienteAc {
 
 const MAX_IDS_CLIENTES = 500; // máximo de GET /clients?ids=
 
+/** external_person_ref válido: el id numérico de la persona en access_control. */
+export const esRefPersona = (ref: string) => /^\d+$/.test(ref);
+
 /**
  * Personas de access_control solo de los id_client pedidos (GET /clients?ids=, en bloques de 500).
  * Un access_control sin ese filtro ignora ?ids= y responde todas las personas: el cruce por id
  * sigue siendo correcto, solo que sin el ahorro.
  */
 export async function clientesPorId(ids: unknown[]): Promise<Map<string, ClienteAc>> {
-  const unicos = [...new Set(ids.map((v) => (v === null || v === undefined ? "" : String(v))).filter(Boolean))];
+  const pedidos = [...new Set(ids.map((v) => (v === null || v === undefined ? "" : String(v).trim())).filter(Boolean))];
+  // Un solo id no numérico hace que access_control rechace el bloque completo: esa persona queda sin nombre, no la pantalla.
+  const unicos = pedidos.filter(esRefPersona);
+  if (unicos.length < pedidos.length) console.warn(`[personas] ${pedidos.length - unicos.length} referencia(s) de persona no numérica(s): se omiten.`);
   const mapa = new Map<string, ClienteAc>();
   for (let i = 0; i < unicos.length; i += MAX_IDS_CLIENTES) {
     const bloque = unicos.slice(i, i + MAX_IDS_CLIENTES);

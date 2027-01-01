@@ -212,7 +212,7 @@ Los funcionarios por unidad se filtran en el frontend por el nombre de la unidad
 ### Anticipos de cesantías (`/prestaciones/anticipos`)
 
 Sigue CesantiasYPrimas::anticiposCesantias: se busca el funcionario, se muestra la liquidación al corte de la
-última nómina (periodo, días, salario base, cesantías e intereses del periodo y disponibles) y sus anticipos
+última nómina (periodo, días, salario base, saldo que dejó el último anticipo, cesantías e intereses disponibles) y sus anticipos
 activos con anulación. El formulario pide fecha de solicitud, fecha de pago, motivo, valor, observación y,
 en los motivos con contrapartida, el memorando. Los intereses a pagar se calculan como en el PHP:
 valor × (días × 12 / 360) / 100, más los intereses anteriores si se retira todo lo disponible.
@@ -237,7 +237,9 @@ asentada). Resultados por unidad (en primas también los funcionarios sin prima 
 por persona al pulsar el valor, detallado del funcionario (días, líneas, promedio mensual por concepto,
 deducciones, embargos, anticipos y licencias) y listado. Primas incluye las pestañas de primas extralegales y
 quinquenios: se consultan los candidatos, se marcan, se ajusta el valor y se graban con la fecha que afecta.
-"Generar" sigue en POST `/payroll/social-benefits/generate`.
+"Generar" sigue en POST `/payroll/social-benefits/generate`. En cesantías solo entran las unidades elegidas en
+"Unidades que liquidan" (GET y PUT `severance/units`, permiso `PAYROLL.PARAMETERS.MANAGE` para cambiarlas); sin
+configurar vale la unidad 4, que en el PHP está fija.
 
 | Acción | Endpoint (`/payroll/social-benefits`) |
 |---|---|
@@ -388,14 +390,14 @@ No reemplazan las pantallas que replican el PHP; se agregaron a pedido.
 
 | Pantalla | Endpoint |
 |---|---|
-| Préstamos (`/nomina/prestamos`) | `/payroll/loans`: saldos del contrato, movimientos, abrir y anular |
-| Saldos por contrato (`/prestaciones/saldos`) | `/payroll/benefits/premium`, `severance`, `vacation`, `termination-indemnity` |
+| Préstamos (`/nomina/prestamos`) | `/payroll/employee-novelties` (descuentos DDN por cuotas, los que lee Prenómina) y `/{id}/payments`. `/payroll/loans` solo para ver y anular los que se registraron en Periodos |
+| Saldos (`/prestaciones/saldos`) | `/payroll/severance-advances/{id}/quote` (cesantías), `/payroll/vacations/pending` (vacaciones) y `/payroll/social-benefits/employees/{id}/entries` (liquidado). Los de Periodos, aparte: `/payroll/benefits/premium`, `severance`, `vacation`, `termination-indemnity` |
 | Vista previa del cálculo (en Periodos de nómina) | POST `/payroll/calculations/periods/{id}/preview` |
 | Profesiones (hoja de vida) | GET y PUT `/payroll/employees/{id}/professions` |
 | Tipos de periodo (Tablas · Frecuencias) | `/catalogs/period-types` |
 
 Notas:
-- Préstamos y saldos trabajan sobre el contrato activo del empleado (`/payroll/contracts/employee/{id}/active`).
+- Los saldos y los préstamos de Periodos trabajan sobre el contrato activo del empleado (`/payroll/contracts/employee/{id}/active`).
   Por eso las liquidaciones por retiro (prima, cesantías, indemnización) solo se pueden pedir mientras ese
   endpoint devuelva el contrato.
 - Los conceptos de préstamo son los de tipo `DEDUCCION` de `/payroll/concepts`.

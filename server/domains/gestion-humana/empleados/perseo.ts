@@ -4,10 +4,10 @@ import { cache } from "react";
 import { accessControlFetch, accessControlImagen, perseoFetch } from "@/server/lib/server-fetch";
 import { idDe, indiceDe, listaCruda, nombreDe, txt, type Dto } from "@/server/lib/perseo-catalogos";
 import { ServerApiError } from "@/server/lib/types";
-import { clientesPorId } from "@/server/lib/personas";
+import { clientesPorId, esRefPersona } from "@/server/lib/personas";
 import type { IEmpleadoResumen } from "./lista";
 import { aConyuge, aEstudio, aPersonaACargo, nombreParentesco, nombreRelacionado } from "./familia";
-import { idsDeLugar, lugarDe } from "./lugares";
+import { idsDeLugar, idsDeLugarMundo, lugarDe } from "./lugares";
 import { TIPO_DOC_AC, correoValido } from "./identidad";
 import { nombreEstadoCivil } from "./identidad-catalogos";
 import { conNombre } from "./profesiones";
@@ -48,6 +48,11 @@ interface Cliente {
   type_id?: string;
   card_id?: string;
   sex?: string;
+}
+
+/** Sin una persona válida no hay dónde guardar nombres, foto ni datos personales. */
+function exigirPersona(ref: string) {
+  if (!esRefPersona(ref)) throw new ServerApiError({ status: 409, message: "El empleado no está enlazado a una persona válida del registro de personas. Corrija ese enlace antes de guardar." });
 }
 
 /** Personas de access_control indexadas por id_client (una sola consulta por request). */
@@ -263,8 +268,10 @@ export const empleadoPerseo = {
         ocupacionPareja: txt(p.partner_occupation),
         direccion: txt(p.residence_address),
         barrio: txt(p.neighborhood),
+        paisExpedicion: expedicion?.pais ?? "",
         deptoExpedicion: expedicion?.departamento ?? "",
         ciudadExpedicion: expedicion?.ciudad ?? "",
+        paisNacimiento: nacimiento?.pais ?? "",
         deptoNacimiento: nacimiento?.departamento ?? "",
         ciudadNacimiento: nacimiento?.ciudad ?? "",
         deptoResidencia: residencia?.departamento ?? "",
@@ -273,6 +280,13 @@ export const empleadoPerseo = {
         ciudadLabora: codigo(perfil.work_city_code),
         estrato: txt(p.socioeconomic_stratum),
         rh: txt(p.blood_type),
+        etniaCodigo: txt(p.ethnic_group_id),
+        ...Object.fromEntries(
+          [1, 2, 3].flatMap((n) => {
+            const c = ((p.emergency_contacts ?? []) as Dto[]).find((x) => Number(x.priority) === n);
+            return [[`contacto${n}`, txt(c?.full_name)], [`telefonoContacto${n}`, txt(c?.phone)], [`parentescoContacto${n}`, txt(c?.kinship_code).trim()]];
+          }),
+        ),
         fechaExpedicion: fecha(p.document_issue_date),
         vencimiento: fecha(p.document_expiration_date),
         vivienda: siNo(p.owns_house),
@@ -310,11 +324,12 @@ export const empleadoPerseo = {
   /** Foto de la persona en access_control (el PHP la guardaba en fotos_empleados/{documento}.txt). */
   async foto(id: number): Promise<string | null> {
     const ref = txt(((await hojaDe(id)).employee as Dto).external_person_ref);
-    return accessControlImagen(`/clients/${ref}/photo`);
+    return esRefPersona(ref) ? accessControlImagen(`/clients/${ref}/photo`) : null;
   },
 
   async guardarFoto(id: number, archivo: File): Promise<void> {
     const ref = txt(((await hojaDe(id)).employee as Dto).external_person_ref);
+    exigirPersona(ref);
     const datos = new FormData();
     datos.append("file", archivo, archivo.name || "foto.jpg");
     await accessControlFetch.put(`/clients/${ref}/photo`, datos);
@@ -411,8 +426,9 @@ export const empleadoPerseo = {
     /** Se resuelve antes de escribir la persona: si una ciudad no está en el catálogo no queda nada a medias. */
     const lugares = () =>
       Promise.all([
-        idsDeLugar("ciudad de expedición", s("deptoExpedicion"), s("ciudadExpedicion"), [personales.document_issue_state_id, personales.document_issue_city_id]),
-        idsDeLugar("ciudad de nacimiento", s("deptoNacimiento"), s("ciudadNacimiento"), [personales.birth_state_id, personales.birth_city_id]),
+        // access_control no guarda el país de expedición: sale de la ciudad.
+        idsDeLugarMundo("ciudad de expedición", { pais: s("paisExpedicion"), departamento: s("deptoExpedicion"), ciudad: s("ciudadExpedicion") }, [null, personales.document_issue_state_id, personales.document_issue_city_id]),
+        idsDeLugarMundo("ciudad de nacimiento", { pais: s("paisNacimiento"), departamento: s("deptoNacimiento"), ciudad: s("ciudadNacimiento") }, [personales.birth_country_id, personales.birth_state_id, personales.birth_city_id]),
         idsDeLugar("ciudad de residencia", s("deptoResidencia"), s("ciudad"), [personales.residence_state_id, personales.residence_city_id]),
       ]);
     let ids: Awaited<ReturnType<typeof lugares>>;
@@ -422,6 +438,7 @@ export const empleadoPerseo = {
       personales = (hoja.personal_info ?? {}) as Dto;
       perfilActual = (actual.labor_profile ?? {}) as Dto;
       ref = txt(actual.external_person_ref);
+      exigirPersona(ref);
       ids = await lugares();
       // Aquí solo se corrigen nombres y sexo. Si cambia el tipo de documento lo guarda perseo_java en los dos registros,
       // y lo devuelve si falla: por eso se envía el que ya tiene el empleado.
@@ -444,7 +461,7 @@ export const empleadoPerseo = {
       }
     }
 
-    const [[expDepto, expCiudad], [nacDepto, nacCiudad], [resDepto, resCiudad]] = ids;
+    const [[, expDepto, expCiudad], [nacPais, nacDepto, nacCiudad], [resDepto, resCiudad]] = ids;
     const entero = (k: string) => (/^\d+$/.test(s(k)) ? Number(s(k)) : null);
     const externo = s("tipoEmpleado") === "Externo";
     const centro = (await listaCruda("/catalogs/cost-centers")).find((c) => c.code === s("centro"));
@@ -456,6 +473,13 @@ export const empleadoPerseo = {
     }
     /** Casilla del formulario; si no viene en los datos, conserva la guardada. */
     const casilla = (campo: string, actual: unknown) => (typeof d[campo] === "boolean" ? d[campo] : actual === true);
+    /** Contactos del formulario; si no vienen en los datos, conserva los guardados. */
+    const contactos = () =>
+      typeof d.contacto1 !== "string"
+        ? (personales.emergency_contacts ?? [])
+        : [1, 2, 3]
+            .filter((n) => s(`contacto${n}`) || s(`telefonoContacto${n}`))
+            .map((n) => ({ priority: n, full_name: s(`contacto${n}`), phone: s(`telefonoContacto${n}`), kinship_code: nulo(s(`parentescoContacto${n}`)) }));
     const cuerpo = {
       external_person_ref: ref,
       document_type: s("tipoDocumento"),
@@ -491,6 +515,7 @@ export const empleadoPerseo = {
         document_expiration_date: nulo(s("vencimiento")),
         document_issue_state_id: expDepto,
         document_issue_city_id: expCiudad,
+        birth_country_id: nacPais,
         birth_state_id: nacDepto,
         birth_city_id: nacCiudad,
         residence_state_id: resDepto,
@@ -507,6 +532,9 @@ export const empleadoPerseo = {
         owns_motorcycle: bool(d.moto),
         head_of_household: bool(d.cabezaFamilia),
         partner_occupation: nulo(s("ocupacionPareja")),
+        // Como en el PHP: sin selección se conserva la guardada.
+        ...(entero("etniaCodigo") ? { ethnic_group_id: entero("etniaCodigo") } : {}),
+        emergency_contacts: contactos(),
       },
       external: externo
         ? {

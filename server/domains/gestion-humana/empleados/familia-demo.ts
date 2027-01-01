@@ -1,10 +1,11 @@
 import "server-only";
 
 import { ESTUDIOS, PERSONAS_A_CARGO } from "@/server/demo/gestion-humana";
-import type { IConyuge, IConyugeForm, IEstudio, IEstudioForm, IOpcionesHojaVida, IPersonaACargo, IPersonaACargoForm } from "./types";
+import type { IConyuge, IConyugeForm, IEstudio, IEstudioForm, IOpcion, IOpcionesHojaVida, IPersonaACargo, IPersonaACargoForm } from "./types";
 
 /** Familia y estudios de ejemplo, en memoria (solo con PERSEO_DEMO=true; son los mismos para todos los empleados). */
 const op = (...textos: string[]) => textos.map((t) => ({ valor: t, texto: t, activo: true }));
+export const ETNIAS_DEMO: IOpcion[] = ["Ninguna", "Indígena", "Afrocolombiano", "Raizal", "Palenquero", "Rrom"].map((texto, i) => ({ valor: String(i + 1), texto, activo: true }));
 export const OPCIONES_DEMO: Omit<IOpcionesHojaVida, "tiposDocumento"> = {
   parentescos: op("Hijo", "Hija", "Padre", "Madre", "Hermano(a)", "Hijastro(a)"),
   tiposEstudio: op("Bachiller", "Técnico", "Tecnólogo", "Profesional", "Especialización", "Maestría"),

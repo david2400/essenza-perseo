@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  buscarProfesionesAction, getEmpleadosBuscadorAction, guardarConyugeAction, guardarEmpleadoAction, guardarEstudioAction, guardarFotoEmpleadoAction, guardarPersonaACargoAction, guardarProfesionesAction, inactivarFamiliarAction,
+  buscarProfesionesAction, ciudadesPaisAction, getEmpleadosBuscadorAction, guardarConyugeAction, guardarEmpleadoAction, guardarEstudioAction, guardarFotoEmpleadoAction, guardarPersonaACargoAction, guardarProfesionesAction, inactivarFamiliarAction,
 } from "@/server/domains/gestion-humana/empleados";
 import type { IConyugeForm, IEmpleadoForm, IEstudioForm, IPersonaACargoForm } from "@/server/domains/gestion-humana/empleados";
 import { buscarAspiranteAprobadoAction } from "@/server/domains/gestion-humana/aspirantes";
@@ -44,4 +44,8 @@ export async function inactivarFamiliarServerAction(empleadoId: number, recurso:
 
 export async function buscarProfesionesServerAction(texto: string) {
   return buscarProfesionesAction(texto);
+}
+
+export async function ciudadesPaisServerAction(pais: string) {
+  return ciudadesPaisAction(pais);
 }

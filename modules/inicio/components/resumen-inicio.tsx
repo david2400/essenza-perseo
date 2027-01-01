@@ -22,7 +22,7 @@ export function ResumenInicio({ resumen: r }: { resumen: IResumenInicio }) {
         <div className='flex min-w-0 flex-col gap-4'>
           {r.periodo ? (
             <Tarjeta
-              titulo={`Periodo de nómina actual: ${MESES[r.periodo.mes - 1]} ${r.periodo.anio} · Quincena ${r.periodo.quincena}`}
+              titulo={`Periodo de nómina actual: ${MESES[r.periodo.mes - 1]} ${r.periodo.anio}${r.periodo.frecuencia === "Quincenal" ? ` · Quincena ${r.periodo.quincena}` : ""}`}
               descripcion={`${fecha(r.periodo.fechaInicio)} – ${fecha(r.periodo.fechaFin)} · ${r.periodo.empleados} empleados · neto ${cop(r.periodo.neto)}`}
               acciones={
                 <Link href='/nomina/periodos' className='inline-flex min-h-6 items-center text-sm font-medium text-primary hover:underline'>
