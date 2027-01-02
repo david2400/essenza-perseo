@@ -48,6 +48,10 @@ export interface CatalogoProps {
   nota?: string;
   /** Registros que el servidor no deja cambiar: se abren para consulta, sin Guardar ni Inactivar. */
   soloConsulta?: (r: Registro) => boolean;
+  /** Los registros de `soloConsulta` también se pueden activar e inactivar. */
+  estadoEnConsulta?: boolean;
+  /** Botones propios de cada fila, antes de los del catálogo. */
+  acciones?: (r: Registro) => React.ReactNode;
   /** Columnas del formulario del panel. */
   columnasForm?: 1 | 2;
   /**
@@ -86,6 +90,8 @@ export function Catalogo({
   sin = [],
   nota,
   soloConsulta,
+  estadoEnConsulta = false,
+  acciones,
   columnasForm = 1,
   alGuardar,
   alCambiarEstado,
@@ -173,15 +179,18 @@ export function Catalogo({
       titulo: <span className='sr-only'>Acciones</span>,
       alinear: "der" as const,
       ordenable: false,
-      celda: (r: Registro) => soloConsulta?.(r) ? (
-        <BotonIcono icono={HiOutlineEye} etiqueta='Consultar' onClick={() => abrir(r)} />
-      ) : (
-        <span className='inline-flex gap-0.5'>
-          {puede("editar") ? <BotonIcono icono={HiOutlinePencilSquare} etiqueta='Editar' onClick={() => abrir(r)} /> : null}
-          {tieneEstado && r[estadoCampo] === "A" && puede("inactivar") ? <BotonIcono icono={HiOutlineNoSymbol} etiqueta='Inactivar' tono='peligro' onClick={() => setPorInactivar(r)} /> : null}
-          {tieneEstado && r[estadoCampo] !== "A" && puede("activar") ? <BotonIcono icono={HiOutlineArrowPath} etiqueta='Activar' onClick={() => alternar(r)} /> : null}
-        </span>
-      ),
+      celda: (r: Registro) => {
+        const lectura = soloConsulta?.(r) ?? false;
+        const conEstado = tieneEstado && (!lectura || estadoEnConsulta);
+        return (
+          <span className='inline-flex gap-0.5'>
+            {acciones?.(r)}
+            {lectura ? <BotonIcono icono={HiOutlineEye} etiqueta='Consultar' onClick={() => abrir(r)} /> : puede("editar") ? <BotonIcono icono={HiOutlinePencilSquare} etiqueta='Editar' onClick={() => abrir(r)} /> : null}
+            {conEstado && r[estadoCampo] === "A" && puede("inactivar") ? <BotonIcono icono={HiOutlineNoSymbol} etiqueta='Inactivar' tono='peligro' onClick={() => setPorInactivar(r)} /> : null}
+            {conEstado && r[estadoCampo] !== "A" && puede("activar") ? <BotonIcono icono={HiOutlineArrowPath} etiqueta='Activar' onClick={() => alternar(r)} /> : null}
+          </span>
+        );
+      },
     }] : []),
   ];
 

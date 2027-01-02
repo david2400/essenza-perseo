@@ -34,7 +34,8 @@ function unidad(p: Dto): IParametroNomina["unidad"] {
 const hoy = hoyColombia;
 
 async function versiones(): Promise<Dto[][]> {
-  const actuales = await perseoFetch.get<Dto[]>("/payroll/parameters");
+  // Los LEG_* se configuran en Valores de ley, que los valida y respeta la nómina asentada.
+  const actuales = (await perseoFetch.get<Dto[]>("/payroll/parameters")).filter((p) => !txt(p.code).startsWith("LEG_"));
   return Promise.all(actuales.map((p) => perseoFetch.get<Dto[]>(`/payroll/parameters/by-code/${encodeURIComponent(txt(p.code))}/versions`)));
 }
 

@@ -288,7 +288,7 @@ export interface IPuntoVenta {
   cntCreditos: number;
   vlrCreditos: number;
 }
-export type IPuntoVentaForm = Pick<IPuntoVenta, "nombre" | "caja" | "ip" | "usuario"> & { id?: number; clave?: string };
+export type IPuntoVentaForm = Pick<IPuntoVenta, "nombre" | "caja" | "ip" | "usuario"> & { id?: number; variableClave?: string };
 
 /** Crédito de un punto de venta pendiente de registrar como novedad de nómina. */
 export interface ICreditoPuntoVenta {

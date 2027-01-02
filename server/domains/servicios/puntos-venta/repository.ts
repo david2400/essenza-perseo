@@ -19,7 +19,7 @@ export const puntoVentaRepository = {
     if (!modoDemo()) return puntoVentaPerseo.guardar(f);
     if (puntos.some((p) => p.id !== f.id && p.caja.toLowerCase() === f.caja.trim().toLowerCase()))
       throw new ServerApiError({ message: `La caja ${f.caja} ya está asignada a otro punto de venta.`, status: 409 });
-    const { clave: _clave, ...datos } = f;
+    const { variableClave: _variableClave, ...datos } = f;
     const previo = f.id ? puntos.find((p) => p.id === f.id) : undefined;
     if (previo) {
       Object.assign(previo, datos);

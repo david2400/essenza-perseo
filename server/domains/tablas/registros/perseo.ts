@@ -260,10 +260,11 @@ export const ADAPTADORES: Partial<Record<TipoRegistro, Adaptador>> = {
   },
   conceptos: {
     ruta: "/payroll/concepts",
-    // El código es la llave visible del concepto (equivalencias, contabilidad); el id numérico va en _dto.
+    // El código es la llave visible del concepto (equivalencias, contabilidad); el id numérico va en `numero`.
     aRegistro: (d) => ({
       ...base(d),
       global: d.global === true,
+      numero: d.id as number,
       id: txt(d.code),
       nombre: txt(d.name),
       descripcion: txt(d.description),

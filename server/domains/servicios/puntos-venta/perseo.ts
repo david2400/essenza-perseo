@@ -39,7 +39,7 @@ export const puntoVentaPerseo = {
   },
   async guardar(f: IPuntoVentaForm): Promise<IPuntoVenta> {
     if (f.id) throw new ServerApiError({ message: "perseo_java aún no permite modificar un punto de venta.", status: 409 });
-    return aPunto(await perseoFetch.post<Dto>("/payroll/pharmacy/links", { name: f.nombre, host: f.ip, username: f.usuario, remote_file: f.caja }));
+    return aPunto(await perseoFetch.post<Dto>("/payroll/pharmacy/links", { name: f.nombre, host: f.ip, username: f.usuario, remote_file: f.caja, password_env_key: f.variableClave?.trim() || null }));
   },
   async cambiarEstado(): Promise<void> {
     throw new ServerApiError({ message: "perseo_java aún no permite activar o inactivar puntos de venta.", status: 409 });

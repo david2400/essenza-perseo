@@ -13,7 +13,6 @@ import type { IConceptoNovedad, IEmbargo, IFrecuencia, INovedadDatos, INovedadDe
  */
 const BASE = "/payroll/employee-novelties";
 const ESTADO: Record<string, INovedadNomina["estado"]> = { P: "Pendiente", A: "Activa", T: "Terminada", C: "Anulada" };
-const CONCEPTO_CON_FACTURA = 53;
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const dia = (v: unknown) => (v ? txt(v).slice(0, 10) : null);
@@ -166,7 +165,7 @@ export const novedadPerseo = {
       nombre: txt(c.name),
       tipo: c.deduction ? "Deducción" : "Devengo",
       clase: c.kind as TipoNovedad,
-      conFactura: c.legacy_id === CONCEPTO_CON_FACTURA,
+      conFactura: c.with_invoice === true,
     }));
   },
   async frecuencias(): Promise<IFrecuencia[]> {

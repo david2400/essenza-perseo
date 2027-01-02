@@ -14,7 +14,7 @@ import { ejecutarAccion } from "@/modules/shared/utils/feedback";
 import type { ICreditoPuntoVenta, IPuntoVenta, IPuntoVentaForm } from "../models/puntos-venta.interface";
 
 const hora = (iso: string | null) => (iso ? `${fecha(iso.slice(0, 10))} ${iso.slice(11, 16)}` : "Sin registro");
-const VACIO: IPuntoVentaForm = { nombre: "", caja: "", ip: "", usuario: "", clave: "" };
+const VACIO: IPuntoVentaForm = { nombre: "", caja: "", ip: "", usuario: "", variableClave: "" };
 
 /** Puntos de venta de Comfenalco Quindío y créditos a funcionarios pendientes de registrar en novedades. */
 export function PuntosVentaManager({ demo = true, puntos: p0, creditos: c0, rango: r0 }: { demo?: boolean; puntos: IPuntoVenta[]; creditos: ICreditoPuntoVenta[]; rango: { desde: string; hasta: string } }) {
@@ -128,7 +128,7 @@ export function PuntosVentaManager({ demo = true, puntos: p0, creditos: c0, rang
                 <Boton tamano='sm' variante='fantasma' onClick={() => void alternar(p)}>
                   {p.estado === "A" ? "Inactivar" : "Activar"}
                 </Boton>
-                <Boton tamano='sm' icono={HiOutlinePencilSquare} onClick={() => { setF({ id: p.id, nombre: p.nombre, caja: p.caja, ip: p.ip, usuario: p.usuario, clave: "" }); panel.abrir(p); }}>
+                <Boton tamano='sm' icono={HiOutlinePencilSquare} onClick={() => { setF({ id: p.id, nombre: p.nombre, caja: p.caja, ip: p.ip, usuario: p.usuario, variableClave: "" }); panel.abrir(p); }}>
                   Editar
                 </Boton>
               </footer>
@@ -194,8 +194,8 @@ export function PuntosVentaManager({ demo = true, puntos: p0, creditos: c0, rang
           <Campo etiqueta='Usuario' requerido>
             <Entrada value={f.usuario} autoComplete='off' onChange={(e) => setF({ ...f, usuario: e.target.value })} />
           </Campo>
-          <Campo etiqueta='Clave' ayuda={panel.registro ? "Déjela vacía para conservar la actual." : undefined}>
-            <Entrada type='password' autoComplete='new-password' value={f.clave ?? ""} onChange={(e) => setF({ ...f, clave: e.target.value })} />
+          <Campo etiqueta='Variable de la clave' ayuda='No escriba la clave. Escriba el nombre de la variable del servidor de Perseo que la guarda: PERSEO_DROGUERIA_, el número de la empresa y un nombre, como PERSEO_DROGUERIA_1_CENTRO.'>
+            <Entrada autoComplete='off' maxLength={100} value={f.variableClave ?? ""} onChange={(e) => setF({ ...f, variableClave: e.target.value })} />
           </Campo>
         </Formulario>
       </PanelLateral>
